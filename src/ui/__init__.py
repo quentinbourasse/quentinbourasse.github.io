@@ -1,0 +1,1 @@
+"""OpenCV MVP user interface."""

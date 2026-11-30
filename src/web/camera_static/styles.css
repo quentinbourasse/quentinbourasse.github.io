@@ -1,0 +1,273 @@
+:root {
+  color-scheme: dark;
+  --bg: #111318;
+  --panel: #1b2028;
+  --panel-strong: #242b35;
+  --text: #f7f7f4;
+  --muted: #aeb6c2;
+  --line: #39414d;
+  --accent: #46c27a;
+  --accent-strong: #83e6aa;
+  --danger: #ef6b63;
+  --warning: #f0c05a;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+button {
+  min-height: 46px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-strong);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+}
+
+button:active,
+button.active {
+  border-color: var(--accent-strong);
+  background: #244735;
+}
+
+.app-shell {
+  width: min(1180px, 100%);
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 10px;
+  display: grid;
+  grid-template-rows: auto minmax(260px, 1fr) auto auto;
+  gap: 10px;
+}
+
+.score-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.details-panel {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.score-strip > div,
+.details-panel > div,
+.game-panel,
+.video-panel {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.score-strip > div,
+.details-panel > div {
+  min-width: 0;
+  padding: 10px;
+}
+
+.game-panel {
+  padding: 10px;
+}
+
+.label {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+strong {
+  display: block;
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+  font-size: 20px;
+  line-height: 1.15;
+}
+
+.video-panel {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 260px;
+  display: grid;
+  place-items: center;
+  background: #07080a;
+  touch-action: manipulation;
+}
+
+#videoFeed {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100vh - 220px);
+  width: auto;
+  height: auto;
+}
+
+#overlay {
+  position: absolute;
+  pointer-events: none;
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.game-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.game-header button,
+.game-setup button {
+  padding: 0 12px;
+}
+
+.game-setup {
+  margin-top: 10px;
+  display: grid;
+  gap: 8px;
+}
+
+.game-setup[hidden] {
+  display: none;
+}
+
+.game-setup label {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.game-setup select,
+.game-setup input {
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0 10px;
+  background: #12171f;
+  color: var(--text);
+  font: inherit;
+}
+
+.player-fields {
+  display: grid;
+  gap: 8px;
+}
+
+.scoreboard {
+  margin-top: 10px;
+  display: grid;
+  gap: 6px;
+}
+
+.score-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  min-height: 42px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #141922;
+}
+
+.score-row.current {
+  border-color: var(--accent);
+}
+
+.score-row.winner {
+  border-color: var(--warning);
+}
+
+.score-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+
+.score-value {
+  font-weight: 700;
+}
+
+.cricket-grid {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(28px, 1fr));
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.cricket-grid span {
+  min-width: 0;
+  padding: 4px;
+  border-radius: 6px;
+  background: #1d2530;
+  text-align: center;
+}
+
+#detectButton {
+  background: #214331;
+  border-color: #397452;
+}
+
+#manualButton {
+  background: #3d3420;
+  border-color: #7c6330;
+}
+
+#resetButton {
+  background: #442622;
+  border-color: #7d3c37;
+}
+
+@media (min-width: 780px) {
+  .app-shell {
+    grid-template-columns: minmax(0, 1fr) 280px;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+
+  .score-strip {
+    grid-column: 1 / -1;
+  }
+
+  .video-panel {
+    grid-row: 2 / 5;
+  }
+
+  .details-panel,
+  .game-panel,
+  .controls {
+    grid-template-columns: 1fr;
+  }
+
+  #videoFeed {
+    max-height: calc(100vh - 98px);
+  }
+}
