@@ -353,16 +353,19 @@
   </dialog>
   <dialog id="player-profile" aria-labelledby="player-title">
     <div class="dialog-heading"><h2 id="player-title"></h2><button class="icon-button" data-close="player-profile" type="button" aria-label="Fermer la fiche" autofocus>×</button></div>
-    <label class="player-mode">Mode de jeu<select id="player-mode"><option value="">Tous les modes</option></select></label>
     <div class="player-layout">
       <section aria-labelledby="player-stats-title">
         <h3 id="player-stats-title">Statistiques</h3>
+        <label class="player-mode">Mode de jeu<select id="player-mode" aria-label="Mode de jeu des statistiques"><option value="">Tous les modes</option></select></label>
         <dl id="player-metrics" class="player-metrics"></dl>
         <p id="player-average-help" class="field-help"></p>
       </section>
       <section class="impact-panel" aria-labelledby="impact-title">
         <h3 id="impact-title">Carte des impacts</h3>
-        <label>Visée déclarée<select id="impact-aim"><option value="">Toutes les fléchettes</option></select></label>
+        <div class="impact-filters">
+          <label>Mode de jeu<select id="impact-mode" aria-label="Mode de jeu de la carte des impacts"><option value="">Tous les modes</option></select></label>
+          <label>Visée déclarée<select id="impact-aim"><option value="">Toutes les fléchettes</option></select></label>
+        </div>
         <p id="impact-empty" class="empty-history" role="status" hidden></p>
         <div id="impact-data" hidden>
           <p id="impact-summary" class="field-help" role="status"></p>

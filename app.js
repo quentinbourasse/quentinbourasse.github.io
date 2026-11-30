@@ -937,13 +937,20 @@ function playerLink(name, className = "") {
 function openPlayerProfile(name) {
   selectedPlayer = playerKey(name);
   const stats = playerStats(profile.history, selectedPlayer);
-  const modes = $("player-mode");
-  modes.replaceChildren(new Option("Tous les modes", ""), ...MODE_ORDER.filter((mode) => stats.modes.has(mode))
-    .map((mode) => new Option(MODES[mode].title, mode)));
+  const modes = MODE_ORDER.filter((mode) => stats.modes.has(mode));
+  for (const id of ["player-mode", "impact-mode"]) {
+    $(id).replaceChildren(new Option("Tous les modes", ""), ...modes.map((mode) => new Option(MODES[mode].title, mode)));
+    $(id).value = "";
+  }
+  const doubles = Object.keys(stats.aims).filter((aim) => aim.startsWith("D"))
+    .sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
+  $("impact-aim").replaceChildren(new Option("Toutes les fléchettes", ""), new Option(AIM_OPTIONS["20"], "20"),
+    new Option("Tous les doubles visés", "double"), ...doubles.map((aim) => new Option(AIM_OPTIONS[aim], aim)));
   $("player-title").textContent = name;
   $("impact-aim").value = "";
   $("impact-breakdown").open = false;
   renderPlayerProfile(stats);
+  renderImpactMap(stats);
   $("player-profile").showModal();
 }
 
@@ -967,18 +974,9 @@ function renderPlayerProfile(stats = playerStats(profile.history, selectedPlayer
   }));
   const scope = $("player-mode").value ? "" : "Les points regroupent le 301, le 501, le 701 et le score libre. Le Cricket se mesure en marques. ";
   $("player-average-help").textContent = scope + "La moyenne utilise les parties dont le nombre de volées a été enregistré.";
-
-  const select = $("impact-aim");
-  const previous = select.value;
-  select.replaceChildren(new Option("Toutes les fléchettes", ""), new Option(AIM_OPTIONS["20"], "20"),
-    new Option("Tous les doubles visés", "double"), ...Object.keys(stats.aims)
-      .filter((aim) => aim.startsWith("D")).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)))
-      .map((aim) => new Option(AIM_OPTIONS[aim], aim)));
-  select.value = Array.from(select.options).some((option) => option.value === previous) ? previous : "";
-  renderImpactMap(stats);
 }
 
-function renderImpactMap(stats) {
+function renderImpactMap(stats = playerStats(profile.history, selectedPlayer, $("impact-mode").value)) {
   const aim = $("impact-aim").value;
   const counts = impactSelection(stats, aim);
   const darts = countDarts(counts);
@@ -1271,9 +1269,8 @@ $("history-file").addEventListener("change", importHistory);
 $("history-protect").addEventListener("click", protectStorage);
 $("aim-choice").addEventListener("change", renderAim);
 $("player-mode").addEventListener("change", () => renderPlayerProfile());
-$("impact-aim").addEventListener("change", () => {
-  renderImpactMap(playerStats(profile.history, selectedPlayer, $("player-mode").value));
-});
+$("impact-mode").addEventListener("change", () => renderImpactMap());
+$("impact-aim").addEventListener("change", () => renderImpactMap());
 $("board").addEventListener("click", (event) => record(dartFromClick(event, $("board"))));
 $("pass").addEventListener("click", () => record(null));
 $("next-leg").addEventListener("click", () => editProfile(() => {
