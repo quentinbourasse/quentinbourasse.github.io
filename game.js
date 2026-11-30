@@ -7,10 +7,24 @@ export const DEFAULT_TEAM_NAMES = ["Équipe A", "Équipe B"];
 export const MODES = {
   "501": { title: "501", family: "x01" },
   "301": { title: "301", family: "x01" },
+  "701": { title: "701", family: "x01" },
   cricket: { title: "Cricket", family: "cricket" },
   clock: { title: "Tour de l’horloge", family: "clock" },
   free: { title: "Score libre", family: "free" },
+  ...Object.fromEntries(Object.entries(VARIANT_MODES)
+    .map(([mode, definition]) => [mode, { ...definition, family: "variant" }])),
 };
+
+export const MODE_ORDER = ["501", "301", "701", "cricket", "clock", "free",
+  ...Object.keys(VARIANT_MODES).filter((mode) => mode !== "170"), "170"];
+
+export function gameEnded(state) {
+  return Boolean(state && (state.completed || state.winners.length));
+}
+
+export function clockGoal(config) {
+  return config.clockBull === false ? 20 : 21;
+}
 
 export function validDart(dart) {
   if (!Array.isArray(dart) || dart.length !== 2) return false;
@@ -62,6 +76,7 @@ export function validConfig(config) {
     && Array.isArray(config.names) && config.names.length >= 1 && config.names.length <= 6
     && config.names.every(validName)
     && validTeams(config)
+    && variantConfigValid(config)
     && typeof config.doubleOut === "boolean"
     && integerInRange(config.rounds, FREE_ROUNDS)
     && (config.cricketScoring === undefined ? typeof config.cricketPoints === "boolean"
@@ -69,6 +84,7 @@ export function validConfig(config) {
     && (config.cricketScoring !== "cutthroat" || config.names.length >= 2)
     && (config.clockRing === undefined
       || (typeof config.clockRing === "string" && Object.hasOwn(CLOCK_RINGS, config.clockRing)))
+    && (config.clockBull === undefined || typeof config.clockBull === "boolean")
     && (config.startingScores === undefined
       || (MODES[config.mode].family === "x01" && Array.isArray(config.startingScores)
         && config.startingScores.length === (config.teamSize ? 2 : config.names.length)
@@ -79,7 +95,8 @@ export function validGame(game) {
   return game && typeof game.id === "string" && game.id.length > 0 && game.id.length <= 80
     && typeof game.startedAt === "number" && Number.isFinite(new Date(game.startedAt).getTime())
     && validConfig(game.config) && Array.isArray(game.actions)
-    && game.actions.every((action) => action === null || validDart(action));
+    && game.actions.every((action) => action === null || validDart(action) || (game.config.mode === "morpion"
+      && action && Number.isInteger(action.cell) && action.cell >= 0 && action.cell < 9));
 }
 
 function scoreCricketDart(side, sides, player, dart, scoring) {
@@ -128,6 +145,7 @@ function hitsClockTarget(value, segment, multiplier, ring) {
 export function evaluateGame(game) {
   const { config, actions } = game;
   const family = MODES[config.mode].family;
+  if (family === "variant") return evaluateVariant(game, teamIndex);
   const scoring = cricketScoring(config);
   const startingValue = family === "x01" ? Number(config.mode) : family === "clock" ? 1 : 0;
   const side = (name, index) => ({
@@ -161,8 +179,7 @@ export function evaluateGame(game) {
 
       if (family === "x01") {
         const remaining = competitor.value - score;
-        bust = remaining < 0 || (config.doubleOut
-          && (remaining === 1 || (remaining === 0 && multiplier !== 2)));
+        bust = x01Bust(remaining, config.doubleOut, multiplier);
         competitor.value = bust ? startOfTurn : remaining;
         if (competitor.value === 0) winners = [currentSide];
       } else if (family === "cricket") {
@@ -177,7 +194,7 @@ export function evaluateGame(game) {
           competitor.value += 1;
           player.points += 1;
         }
-        if (competitor.value === 22) winners = [currentSide];
+        if (competitor.value > clockGoal(config)) winners = [currentSide];
       } else {
         competitor.value += score;
       }
@@ -246,3 +263,5 @@ export function checkout(remaining, dartsLeft, doubleOut) {
   }
   return [];
 }
+import { evaluateVariant, variantConfigValid, VARIANT_MODES, x01Bust } from "./variants.js";
+

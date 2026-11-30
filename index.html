@@ -51,7 +51,7 @@
         <div class="mode-grid">
           <button class="mode-card x01" type="button" data-setup="501">
             <span class="mode-visual score-visual" aria-hidden="true">501<span> / 301</span></span>
-            <span class="mode-card-title">501 / 301</span>
+            <span class="mode-card-title">501 / 301 / 701</span>
             <span class="mode-description">Descendez à zéro, avec ou sans double de finition.</span>
             <span class="mode-card-bottom"><span>Classique</span><span class="card-arrow" aria-hidden="true">↗</span></span>
           </button>
@@ -74,6 +74,7 @@
             <span class="mode-card-bottom"><span>Entraînement</span><span class="card-arrow" aria-hidden="true">↗</span></span>
           </button>
         </div>
+        <div id="variant-cards" class="mode-grid variant-cards"></div>
       </section>
 
       <section class="home-section" aria-labelledby="recent-title">
@@ -109,6 +110,7 @@
             <p class="eyebrow">PARTIE TERMINÉE</p>
             <h2 id="winner-title" tabindex="-1"></h2>
             <p id="winner-detail"></p>
+            <div id="result-variant-board" hidden></div>
             <button id="rematch" class="button primary" type="button">Rejouer</button>
             <a class="button secondary" href="#classement">Classement</a>
             <a class="button secondary" href="#historique">Historique</a>
@@ -120,6 +122,7 @@
             </div>
             <p id="turn-hint" class="turn-hint"></p>
             <p id="bust-notice" class="bust turn-hint" hidden></p>
+            <div id="variant-board" hidden></div>
             <div class="segmented entry-toggle" id="entry-toggle" role="group" aria-label="Méthode de saisie">
               <button type="button" data-entry="keypad" aria-pressed="true">Clavier de score</button>
               <button type="button" data-entry="board" aria-pressed="false">Cible tactile</button>
@@ -159,6 +162,13 @@
             <button class="button secondary" id="undo" type="button"><span aria-hidden="true">↶</span> Annuler</button>
             <button class="button secondary" id="pass" type="button">Passer le tour <span aria-hidden="true">→</span></button>
           </div>
+          <div class="voice-controls" id="voice-controls" role="group" aria-label="Annonces vocales" hidden>
+            <button class="button secondary" id="voice-toggle" type="button" aria-pressed="false">Annonce vocale</button>
+            <label for="voice-language" class="sr-only">Langue des annonces</label>
+            <select id="voice-language"><option value="fr">Français</option><option value="en" lang="en">English</option></select>
+            <button class="button secondary" id="voice-test" type="button">Tester le 180</button>
+            <p class="field-help" id="voice-status" role="status" hidden></p>
+          </div>
         </section>
       </div>
       <section class="panel end-stats" id="end-stats" hidden aria-labelledby="end-stats-title">
@@ -193,14 +203,7 @@
       <div class="section-heading page-heading">
         <div><h1 id="history-title" tabindex="-1">Historique</h1><p>Retrouvez les parties terminées dans ce navigateur.</p></div>
         <label id="history-filter-field">Mode
-          <select id="history-filter">
-            <option value="">Tous les modes</option>
-            <option value="501">501</option>
-            <option value="301">301</option>
-            <option value="cricket">Cricket</option>
-            <option value="clock">Tour de l’horloge</option>
-            <option value="free">Score libre</option>
-          </select>
+          <select id="history-filter"><option value="">Tous les modes</option></select>
         </label>
       </div>
       <div class="history-actions">
@@ -217,11 +220,12 @@
     <section id="rules-view" class="inner-view" hidden aria-labelledby="rules-title">
       <div class="page-heading"><h1 id="rules-title" tabindex="-1">Règles du jeu</h1><p>Une volée compte jusqu’à trois fléchettes. Chaque lancer est saisi individuellement.</p></div>
       <div class="rules-grid">
-        <article class="panel"><h2>501 / 301</h2><p>Atteignez zéro exactement. Activez le handicap pour choisir un score de départ par joueur. En double de finition, le dernier lancer doit toucher un double ou le bull à 50. Dépasser zéro, rester à 1 en double de finition ou finir sans double quand il est requis annule la volée entière.</p></article>
-        <article class="panel"><h2>Cricket</h2><p>Fermez le 15 au 20 et le bull avec trois marques chacun. Les doubles et triples valent deux et trois marques. En classique, les marques en trop vous rapportent des points si un adversaire a encore cette cible ouverte. Fermez tout avec le meilleur score, même à égalité. Sans points, fermez tout en premier.</p><p>En Cut-Throat, les marques en trop pénalisent chaque adversaire qui a encore la cible ouverte. Pour gagner, fermez tout et ayez le score le plus bas. En cas d’égalité, la priorité revient au joueur qui a fermé toutes ses cibles en premier.</p></article>
-        <article class="panel"><h2>Tour de l’horloge</h2><p>Touchez les numéros de 1 à 20 dans l’ordre, puis le bull. Vous pouvez imposer les doubles ou les triples. Avec les doubles, terminez sur le bull à 50. Avec les autres réglages, les deux bulls sont valides. Le premier joueur à terminer gagne.</p></article>
+        <article class="panel"><h2>501 / 301 / 701</h2><p>Atteignez zéro exactement. Activez le handicap pour choisir un score de départ par joueur ou par équipe. En double de finition, le dernier lancer doit toucher un double ou le bull à 50. Dépasser zéro, rester à 1 en double de finition ou finir sans double quand il est requis annule la volée entière.</p></article>
+        <article class="panel"><h2>Cricket</h2><p>Fermez le 15 au 20 et le bull avec trois marques chacun. Les doubles et triples valent deux et trois marques. En classique, les marques en trop rapportent des points tant qu’un adversaire a encore cette cible ouverte. Fermez tout avec le meilleur score, même à égalité. Sans points, fermez tout en premier.</p><p>En Cut-Throat, les marques en trop pénalisent chaque adversaire qui a encore la cible ouverte. Pour gagner, fermez tout et ayez le score le plus bas. En cas d’égalité, la priorité revient au joueur qui a fermé toutes ses cibles en premier.</p></article>
+        <article class="panel"><h2>Tour de l’horloge</h2><p>Touchez les numéros de 1 à 20 dans l’ordre. Vous pouvez imposer les doubles ou les triples, et ajouter une finition au bull. En doubles, cette finition exige le bull à 50. Le premier joueur à terminer gagne.</p></article>
         <article class="panel"><h2>Score libre</h2><p>Choisissez de 1 à 30 tours par joueur. Tous les points s’additionnent. Les joueurs ayant le meilleur total à la fin remportent la partie. En solo, cherchez à battre votre propre score.</p></article>
       </div>
+      <div class="rules-grid variant-rules" id="variant-rules"></div>
       <section class="panel rules-guide">
         <h2>Jouer en équipe</h2>
         <p>En 2 contre 2 ou 3 contre 3, les joueurs alternent entre les deux équipes. Les coéquipiers partagent le score, les cibles fermées au Cricket et la progression au Tour de l’horloge. En Score libre, chacun joue le nombre de tours choisi.</p>
@@ -241,13 +245,7 @@
     <form id="setup-form">
       <div class="dialog-heading"><h2 id="setup-title">Nouvelle partie</h2><button class="icon-button" data-close="setup" type="button" aria-label="Fermer">×</button></div>
       <label>Mode de jeu
-        <select id="setup-mode" autofocus>
-          <option value="501">501</option>
-          <option value="301">301</option>
-          <option value="cricket">Cricket</option>
-          <option value="clock">Tour de l’horloge</option>
-          <option value="free">Score libre</option>
-        </select>
+        <select id="setup-mode" autofocus></select>
       </label>
       <fieldset class="scoring-options">
         <legend>Options de score</legend>
@@ -275,7 +273,12 @@
               </select>
             </label>
             <p class="field-help" id="clock-help"></p>
+            <label class="check-field"><input id="clock-bull" type="checkbox"> Terminer au bull</label>
           </div>
+          <div id="variant-options" hidden>
+            <label><span id="variant-option-label"></span><select id="variant-option"></select></label>
+          </div>
+          <p class="field-help" id="variant-help" hidden></p>
           <div id="rounds-field" hidden>
             <label>Nombre de tours par joueur
               <input id="setup-rounds" type="number" inputmode="numeric" min="1" max="30" step="1" value="10" required disabled aria-describedby="rounds-help">

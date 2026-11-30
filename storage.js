@@ -1,11 +1,11 @@
-import { validConfig, validGame, winningTeams } from "./game.js";
+import { gameEnded, validConfig, validGame, winningTeams } from "./game.js";
 
 export const STORAGE_KEY = "darts-master:v1";
 const BACKUP_FORMAT = "darts-master-history";
 const BACKUP_VERSION = 1;
 
 export function emptyProfile() {
-  return { game: null, history: [], entry: "keypad" };
+  return { game: null, history: [], entry: "keypad", voice: false, voiceLanguage: "fr" };
 }
 
 function validResultTeams({ config, teams, winners }) {
@@ -13,7 +13,8 @@ function validResultTeams({ config, teams, winners }) {
   return Array.isArray(teams) && teams.length === 2
     && teams.every((team) => team && Number.isSafeInteger(team.value) && team.value >= 0
       && (config.mode !== "cricket"
-        || (Number.isInteger(team.closedTargets) && team.closedTargets >= 0 && team.closedTargets <= 7)))
+        || (Number.isInteger(team.closedTargets) && team.closedTargets >= 0 && team.closedTargets <= 7))
+      && (config.mode !== "170" || (Number.isSafeInteger(team.matchDarts) && team.matchDarts >= 0)))
     && winners.length === winningTeams(winners).length * config.teamSize;
 }
 
@@ -21,7 +22,7 @@ function validResult(result) {
   return result && typeof result.id === "string" && result.id.length > 0 && result.id.length <= 80
     && validConfig(result.config)
     && typeof result.endedAt === "number" && Number.isFinite(new Date(result.endedAt).getTime())
-    && Array.isArray(result.winners) && result.winners.length > 0
+    && Array.isArray(result.winners) && (result.winners.length > 0 || result.config.mode === "bobs27")
     && new Set(result.winners).size === result.winners.length
     && result.winners.every((index) => Number.isInteger(index)
       && index >= 0 && index < result.config.names.length)
@@ -45,7 +46,7 @@ export function decodeProfile(raw) {
     const history = Array.isArray(saved.history) ? saved.history.filter(validResult) : [];
     const entry = ["board", "camera"].includes(saved.entry) ? saved.entry : "keypad";
     return {
-      profile: { game, history, entry },
+      profile: { game, history, entry, voice: saved.voice === true, voiceLanguage: saved.voiceLanguage === "en" ? "en" : "fr" },
       damaged: game !== saved.game || !Array.isArray(saved.history) || history.length !== saved.history.length,
     };
   } catch {
@@ -56,7 +57,7 @@ export function decodeProfile(raw) {
 export function saveGame(profile, game, state, endedAt) {
   let history = profile.history;
   const previous = history.find((result) => result.id === game.id);
-  if (state.winners.length) {
+  if (gameEnded(state)) {
     const { id, config } = game;
     const players = state.players.map(({ value, darts, points, best, turns, marks }) => ({
       value, darts, points, best, turns,
@@ -64,9 +65,10 @@ export function saveGame(profile, game, state, endedAt) {
     }));
     const result = { id, config, players, winners: state.winners, endedAt: previous?.endedAt ?? endedAt };
     if (state.teams) {
-      result.teams = state.teams.map(({ value, marks }) => ({
+      result.teams = state.teams.map(({ value, marks, matchDarts }) => ({
         value,
         ...(state.family === "cricket" && { closedTargets: marks.filter((mark) => mark === 3).length }),
+        ...(config.mode === "170" && { matchDarts }),
       }));
     }
     history = [result, ...history.filter((item) => item.id !== id)];
