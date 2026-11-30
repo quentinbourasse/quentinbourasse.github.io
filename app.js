@@ -625,6 +625,8 @@ function renderGame() {
   $("undo").disabled = !actions.length;
   $("voice-controls").hidden = !announcer.supported;
   $("voice-toggle").setAttribute("aria-pressed", String(profile.voice));
+  $("voice-language").options[0].disabled = !announcer.frenchSupported;
+  $("voice-language").options[1].disabled = !announcer.englishSupported;
   $("voice-language").value = profile.voiceLanguage;
   renderScoreboard();
   renderJournal();
@@ -1021,6 +1023,9 @@ $("history-file").addEventListener("change", importHistory);
 $("history-protect").addEventListener("click", protectStorage);
 $("board").addEventListener("click", (event) => record(dartFromClick(event, $("board"))));
 $("pass").addEventListener("click", () => record(null));
+$("game-view").addEventListener("click", () => {
+  if (profile.voice && profile.voiceLanguage === "en") announcer.prepareEnglish();
+}, { capture: true });
 $("voice-toggle").addEventListener("click", () => {
   const enabled = !profile.voice;
   const language = profile.voiceLanguage;
@@ -1034,6 +1039,7 @@ $("voice-toggle").addEventListener("click", () => {
 $("voice-language").addEventListener("change", (event) => {
   const voiceLanguage = event.currentTarget.value;
   announcer.stop();
+  if (voiceLanguage === "en" && profile.voice) announcer.prepareEnglish();
   editProfile(() => {
     persist({ ...profile, voiceLanguage }, state);
     renderRoute();

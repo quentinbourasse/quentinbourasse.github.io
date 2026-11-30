@@ -1,0 +1,1102 @@
+{
+  "zero": [
+    0.0,
+    0.953375
+  ],
+  "one": [
+    0.953375,
+    0.843375
+  ],
+  "two": [
+    1.79675,
+    0.878625
+  ],
+  "three": [
+    2.675375,
+    0.91525
+  ],
+  "four": [
+    3.590625,
+    0.903042
+  ],
+  "five": [
+    4.493667,
+    1.00375
+  ],
+  "six": [
+    5.497417,
+    0.835833
+  ],
+  "seven": [
+    6.33325,
+    0.952042
+  ],
+  "eight": [
+    7.285292,
+    0.83225
+  ],
+  "nine": [
+    8.117542,
+    0.993375
+  ],
+  "ten": [
+    9.110917,
+    0.869125
+  ],
+  "eleven": [
+    9.980042,
+    1.046458
+  ],
+  "twelve": [
+    11.0265,
+    0.935917
+  ],
+  "thirteen": [
+    11.962417,
+    1.134792
+  ],
+  "fourteen": [
+    13.097208,
+    1.111625
+  ],
+  "fifteen": [
+    14.208833,
+    1.105917
+  ],
+  "sixteen": [
+    15.31475,
+    1.140917
+  ],
+  "seventeen": [
+    16.455667,
+    1.225708
+  ],
+  "eighteen": [
+    17.681375,
+    1.065042
+  ],
+  "nineteen": [
+    18.746417,
+    1.145125
+  ],
+  "twenty": [
+    19.891542,
+    0.968292
+  ],
+  "twenty-one": [
+    20.859833,
+    1.185167
+  ],
+  "twenty-two": [
+    22.045,
+    1.30575
+  ],
+  "twenty-three": [
+    23.35075,
+    1.2895
+  ],
+  "twenty-four": [
+    24.64025,
+    1.325958
+  ],
+  "twenty-five": [
+    25.966208,
+    1.356625
+  ],
+  "twenty-six": [
+    27.322833,
+    1.218417
+  ],
+  "twenty-seven": [
+    28.54125,
+    1.395708
+  ],
+  "twenty-eight": [
+    29.936958,
+    1.251708
+  ],
+  "twenty-nine": [
+    31.188667,
+    1.294667
+  ],
+  "thirty": [
+    32.483333,
+    0.985542
+  ],
+  "thirty-one": [
+    33.468875,
+    1.163
+  ],
+  "thirty-two": [
+    34.631875,
+    1.283917
+  ],
+  "thirty-three": [
+    35.915792,
+    1.299125
+  ],
+  "thirty-four": [
+    37.214917,
+    1.3065
+  ],
+  "thirty-five": [
+    38.521417,
+    1.36425
+  ],
+  "thirty-six": [
+    39.885667,
+    1.301333
+  ],
+  "thirty-seven": [
+    41.187,
+    1.37575
+  ],
+  "thirty-eight": [
+    42.56275,
+    1.276583
+  ],
+  "thirty-nine": [
+    43.839333,
+    1.311208
+  ],
+  "forty": [
+    45.150542,
+    0.957792
+  ],
+  "forty-one": [
+    46.108333,
+    1.210083
+  ],
+  "forty-two": [
+    47.318417,
+    1.296375
+  ],
+  "forty-three": [
+    48.614792,
+    1.322
+  ],
+  "forty-four": [
+    49.936792,
+    1.305625
+  ],
+  "forty-five": [
+    51.242417,
+    1.338375
+  ],
+  "forty-six": [
+    52.580792,
+    1.268292
+  ],
+  "forty-seven": [
+    53.849083,
+    1.387375
+  ],
+  "forty-eight": [
+    55.236458,
+    1.244833
+  ],
+  "forty-nine": [
+    56.481292,
+    1.305125
+  ],
+  "fifty": [
+    57.786417,
+    1.017167
+  ],
+  "fifty-one": [
+    58.803583,
+    1.15525
+  ],
+  "fifty-two": [
+    59.958833,
+    1.249083
+  ],
+  "fifty-three": [
+    61.207917,
+    1.279708
+  ],
+  "fifty-four": [
+    62.487625,
+    1.278875
+  ],
+  "fifty-five": [
+    63.7665,
+    1.348375
+  ],
+  "fifty-six": [
+    65.114875,
+    1.296958
+  ],
+  "fifty-seven": [
+    66.411833,
+    1.37725
+  ],
+  "fifty-eight": [
+    67.789083,
+    1.274917
+  ],
+  "fifty-nine": [
+    69.064,
+    1.2935
+  ],
+  "sixty": [
+    70.3575,
+    1.053917
+  ],
+  "sixty-one": [
+    71.411417,
+    1.25
+  ],
+  "sixty-two": [
+    72.661417,
+    1.32725
+  ],
+  "sixty-three": [
+    73.988667,
+    1.3425
+  ],
+  "sixty-four": [
+    75.331167,
+    1.323917
+  ],
+  "sixty-five": [
+    76.655083,
+    1.393042
+  ],
+  "sixty-six": [
+    78.048125,
+    1.29275
+  ],
+  "sixty-seven": [
+    79.340875,
+    1.415542
+  ],
+  "sixty-eight": [
+    80.756417,
+    1.260458
+  ],
+  "sixty-nine": [
+    82.016875,
+    1.353083
+  ],
+  "seventy": [
+    83.369958,
+    1.121625
+  ],
+  "seventy-one": [
+    84.491583,
+    1.307208
+  ],
+  "seventy-two": [
+    85.798792,
+    1.445875
+  ],
+  "seventy-three": [
+    87.244667,
+    1.40775
+  ],
+  "seventy-four": [
+    88.652417,
+    1.40575
+  ],
+  "seventy-five": [
+    90.058167,
+    1.481625
+  ],
+  "seventy-six": [
+    91.539792,
+    1.351458
+  ],
+  "seventy-seven": [
+    92.89125,
+    1.548208
+  ],
+  "seventy-eight": [
+    94.439458,
+    1.318542
+  ],
+  "seventy-nine": [
+    95.758,
+    1.397375
+  ],
+  "eighty": [
+    97.155375,
+    0.994833
+  ],
+  "eighty-one": [
+    98.150208,
+    1.138792
+  ],
+  "eighty-two": [
+    99.289,
+    1.207125
+  ],
+  "eighty-three": [
+    100.496125,
+    1.274708
+  ],
+  "eighty-four": [
+    101.770833,
+    1.211042
+  ],
+  "eighty-five": [
+    102.981875,
+    1.290625
+  ],
+  "eighty-six": [
+    104.2725,
+    1.268625
+  ],
+  "eighty-seven": [
+    105.541125,
+    1.3655
+  ],
+  "eighty-eight": [
+    106.906625,
+    1.242667
+  ],
+  "eighty-nine": [
+    108.149292,
+    1.223583
+  ],
+  "ninety": [
+    109.372875,
+    1.053333
+  ],
+  "ninety-one": [
+    110.426208,
+    1.240042
+  ],
+  "ninety-two": [
+    111.66625,
+    1.339375
+  ],
+  "ninety-three": [
+    113.005625,
+    1.349708
+  ],
+  "ninety-four": [
+    114.355333,
+    1.350917
+  ],
+  "ninety-five": [
+    115.70625,
+    1.365125
+  ],
+  "ninety-six": [
+    117.071375,
+    1.275125
+  ],
+  "ninety-seven": [
+    118.3465,
+    1.413542
+  ],
+  "ninety-eight": [
+    119.760042,
+    1.297875
+  ],
+  "ninety-nine": [
+    121.057917,
+    1.292625
+  ],
+  "one hundred": [
+    122.350542,
+    1.244708
+  ],
+  "one hundred and one": [
+    123.59525,
+    2.076208
+  ],
+  "one hundred and two": [
+    125.671458,
+    2.133583
+  ],
+  "one hundred and three": [
+    127.805042,
+    2.2325
+  ],
+  "one hundred and four": [
+    130.037542,
+    2.15475
+  ],
+  "one hundred and five": [
+    132.192292,
+    2.158333
+  ],
+  "one hundred and six": [
+    134.350625,
+    2.091667
+  ],
+  "one hundred and seven": [
+    136.442292,
+    2.193333
+  ],
+  "one hundred and eight": [
+    138.635625,
+    2.076708
+  ],
+  "one hundred and nine": [
+    140.712333,
+    2.191875
+  ],
+  "one hundred and ten": [
+    142.904208,
+    2.127292
+  ],
+  "one hundred and eleven": [
+    145.0315,
+    2.290042
+  ],
+  "one hundred and twelve": [
+    147.321542,
+    2.164917
+  ],
+  "one hundred and thirteen": [
+    149.486458,
+    2.26825
+  ],
+  "one hundred and fourteen": [
+    151.754708,
+    2.335417
+  ],
+  "one hundred and fifteen": [
+    154.090125,
+    2.29625
+  ],
+  "one hundred and sixteen": [
+    156.386375,
+    2.32825
+  ],
+  "one hundred and seventeen": [
+    158.714625,
+    2.409125
+  ],
+  "one hundred and eighteen": [
+    161.12375,
+    2.365292
+  ],
+  "one hundred and nineteen": [
+    163.489042,
+    2.316625
+  ],
+  "one hundred and twenty": [
+    165.805667,
+    2.218458
+  ],
+  "one hundred and twenty-one": [
+    168.024125,
+    2.386333
+  ],
+  "one hundred and twenty-two": [
+    170.410458,
+    2.473292
+  ],
+  "one hundred and twenty-three": [
+    172.88375,
+    2.442375
+  ],
+  "one hundred and twenty-four": [
+    175.326125,
+    2.39875
+  ],
+  "one hundred and twenty-five": [
+    177.724875,
+    2.511542
+  ],
+  "one hundred and twenty-six": [
+    180.236417,
+    2.38375
+  ],
+  "one hundred and twenty-seven": [
+    182.620167,
+    2.542875
+  ],
+  "one hundred and twenty-eight": [
+    185.163042,
+    2.405458
+  ],
+  "one hundred and twenty-nine": [
+    187.5685,
+    2.468792
+  ],
+  "one hundred and thirty": [
+    190.037292,
+    2.230833
+  ],
+  "one hundred and thirty-one": [
+    192.268125,
+    2.337042
+  ],
+  "one hundred and thirty-two": [
+    194.605167,
+    2.477083
+  ],
+  "one hundred and thirty-three": [
+    197.08225,
+    2.544042
+  ],
+  "one hundred and thirty-four": [
+    199.626292,
+    2.50325
+  ],
+  "one hundred and thirty-five": [
+    202.129542,
+    2.577083
+  ],
+  "one hundred and thirty-six": [
+    204.706625,
+    2.427125
+  ],
+  "one hundred and thirty-seven": [
+    207.13375,
+    2.55525
+  ],
+  "one hundred and thirty-eight": [
+    209.689,
+    2.417083
+  ],
+  "one hundred and thirty-nine": [
+    212.106083,
+    2.52975
+  ],
+  "one hundred and forty": [
+    214.635833,
+    2.205
+  ],
+  "one hundred and forty-one": [
+    216.840833,
+    2.385083
+  ],
+  "one hundred and forty-two": [
+    219.225917,
+    2.565333
+  ],
+  "one hundred and forty-three": [
+    221.79125,
+    2.516042
+  ],
+  "one hundred and forty-four": [
+    224.307292,
+    2.491542
+  ],
+  "one hundred and forty-five": [
+    226.798833,
+    2.651
+  ],
+  "one hundred and forty-six": [
+    229.449833,
+    2.462375
+  ],
+  "one hundred and forty-seven": [
+    231.912208,
+    2.5685
+  ],
+  "one hundred and forty-eight": [
+    234.480708,
+    2.420875
+  ],
+  "one hundred and forty-nine": [
+    236.901583,
+    2.553167
+  ],
+  "one hundred and fifty": [
+    239.45475,
+    2.193583
+  ],
+  "one hundred and fifty-one": [
+    241.648333,
+    2.32875
+  ],
+  "one hundred and fifty-two": [
+    243.977083,
+    2.480875
+  ],
+  "one hundred and fifty-three": [
+    246.457958,
+    2.508292
+  ],
+  "one hundred and fifty-four": [
+    248.96625,
+    2.459625
+  ],
+  "one hundred and fifty-five": [
+    251.425875,
+    2.596083
+  ],
+  "one hundred and fifty-six": [
+    254.021958,
+    2.497583
+  ],
+  "one hundred and fifty-seven": [
+    256.519542,
+    2.557542
+  ],
+  "one hundred and fifty-eight": [
+    259.077083,
+    2.417083
+  ],
+  "one hundred and fifty-nine": [
+    261.494167,
+    2.506458
+  ],
+  "one hundred and sixty": [
+    264.000625,
+    2.246333
+  ],
+  "one hundred and sixty-one": [
+    266.246958,
+    2.400417
+  ],
+  "one hundred and sixty-two": [
+    268.647375,
+    2.432417
+  ],
+  "one hundred and sixty-three": [
+    271.079792,
+    2.502458
+  ],
+  "one hundred and sixty-four": [
+    273.58225,
+    2.51875
+  ],
+  "one hundred and sixty-five": [
+    276.101,
+    2.545125
+  ],
+  "one hundred and sixty-six": [
+    278.646125,
+    2.519375
+  ],
+  "one hundred and sixty-seven": [
+    281.1655,
+    2.566667
+  ],
+  "one hundred and sixty-eight": [
+    283.732167,
+    2.432333
+  ],
+  "one hundred and sixty-nine": [
+    286.1645,
+    2.555208
+  ],
+  "one hundred and seventy": [
+    288.719708,
+    2.253583
+  ],
+  "one hundred and seventy-one": [
+    290.973292,
+    2.503458
+  ],
+  "one hundred and seventy-two": [
+    293.47675,
+    2.589667
+  ],
+  "one hundred and seventy-three": [
+    296.066417,
+    2.637792
+  ],
+  "one hundred and seventy-four": [
+    298.704208,
+    2.606417
+  ],
+  "one hundred and seventy-five": [
+    301.310625,
+    2.699667
+  ],
+  "one hundred and seventy-six": [
+    304.010292,
+    2.655333
+  ],
+  "one hundred and seventy-seven": [
+    306.665625,
+    2.669083
+  ],
+  "one hundred and seventy-eight": [
+    309.334708,
+    2.526917
+  ],
+  "one hundred and seventy-nine": [
+    311.861625,
+    2.595708
+  ],
+  "one hundred and eighty": [
+    314.457333,
+    2.897667
+  ],
+  "one hundred and": [
+    317.355,
+    1.715958
+  ],
+  "two hundred": [
+    319.070958,
+    1.18875
+  ],
+  "two hundred and": [
+    320.259708,
+    1.586125
+  ],
+  "three hundred": [
+    321.845833,
+    1.322917
+  ],
+  "three hundred and": [
+    323.16875,
+    1.708375
+  ],
+  "four hundred": [
+    324.877125,
+    1.258667
+  ],
+  "four hundred and": [
+    326.135792,
+    1.706292
+  ],
+  "five hundred": [
+    327.842083,
+    1.32025
+  ],
+  "five hundred and": [
+    329.162333,
+    1.783083
+  ],
+  "six hundred": [
+    330.945417,
+    1.282792
+  ],
+  "six hundred and": [
+    332.228208,
+    1.705958
+  ],
+  "seven hundred": [
+    333.934167,
+    1.351
+  ],
+  "seven hundred and": [
+    335.285167,
+    1.835333
+  ],
+  "eight hundred": [
+    337.1205,
+    1.205875
+  ],
+  "eight hundred and": [
+    338.326375,
+    1.690833
+  ],
+  "nine hundred": [
+    340.017208,
+    1.332208
+  ],
+  "nine hundred and": [
+    341.349417,
+    1.8565
+  ],
+  "announcer on": [
+    343.205917,
+    1.314333
+  ],
+  "no score": [
+    344.52025,
+    1.242875
+  ],
+  "bust no score": [
+    345.763125,
+    1.715958
+  ],
+  "target hit": [
+    347.479083,
+    1.232875
+  ],
+  "target missed": [
+    348.711958,
+    1.289208
+  ],
+  "square won": [
+    350.001167,
+    1.247875
+  ],
+  "square missed": [
+    351.249042,
+    1.223167
+  ],
+  "checkout": [
+    352.472208,
+    1.077208
+  ],
+  "score halved": [
+    353.549417,
+    1.276333
+  ],
+  "eliminated": [
+    354.82575,
+    1.219542
+  ],
+  "shanghai": [
+    356.045292,
+    1.138708
+  ],
+  "and": [
+    357.184,
+    0.786208
+  ],
+  "minus": [
+    357.970208,
+    0.988333
+  ],
+  "point": [
+    358.958542,
+    0.79875
+  ],
+  "points": [
+    359.757292,
+    0.831333
+  ],
+  "mark": [
+    360.588625,
+    0.776792
+  ],
+  "marks": [
+    361.365417,
+    0.818875
+  ],
+  "zero targets hit": [
+    362.184292,
+    1.687542
+  ],
+  "zero runs": [
+    363.871833,
+    1.385333
+  ],
+  "zero lives taken": [
+    365.257167,
+    1.786833
+  ],
+  "zero captures": [
+    367.044,
+    1.482542
+  ],
+  "zero releases": [
+    368.526542,
+    1.462875
+  ],
+  "zero marks": [
+    369.989417,
+    1.277125
+  ],
+  "one target hit": [
+    371.266542,
+    1.528667
+  ],
+  "one run": [
+    372.795208,
+    1.14525
+  ],
+  "one life taken": [
+    373.940458,
+    1.565042
+  ],
+  "one capture": [
+    375.5055,
+    1.283792
+  ],
+  "one release": [
+    376.789292,
+    1.174792
+  ],
+  "one mark": [
+    377.964083,
+    1.093042
+  ],
+  "two targets hit": [
+    379.057125,
+    1.456333
+  ],
+  "two runs": [
+    380.513458,
+    1.195042
+  ],
+  "two lives taken": [
+    381.7085,
+    1.48425
+  ],
+  "two captures": [
+    383.19275,
+    1.229708
+  ],
+  "two releases": [
+    384.422458,
+    1.24475
+  ],
+  "two marks": [
+    385.667208,
+    1.066375
+  ],
+  "three targets hit": [
+    386.733583,
+    1.510625
+  ],
+  "three runs": [
+    388.244208,
+    1.279375
+  ],
+  "three lives taken": [
+    389.523583,
+    1.594208
+  ],
+  "three captures": [
+    391.117792,
+    1.30375
+  ],
+  "three releases": [
+    392.421542,
+    1.337458
+  ],
+  "three marks": [
+    393.759,
+    1.183375
+  ],
+  "four targets hit": [
+    394.942375,
+    1.498958
+  ],
+  "four runs": [
+    396.441333,
+    1.258917
+  ],
+  "four lives taken": [
+    397.70025,
+    1.5695
+  ],
+  "four captures": [
+    399.26975,
+    1.291
+  ],
+  "four releases": [
+    400.56075,
+    1.317167
+  ],
+  "four marks": [
+    401.877917,
+    1.15325
+  ],
+  "five targets hit": [
+    403.031167,
+    1.5185
+  ],
+  "five runs": [
+    404.549667,
+    1.32325
+  ],
+  "five lives taken": [
+    405.872917,
+    1.668583
+  ],
+  "five captures": [
+    407.5415,
+    1.357833
+  ],
+  "five releases": [
+    408.899333,
+    1.39225
+  ],
+  "five marks": [
+    410.291583,
+    1.249583
+  ],
+  "six targets hit": [
+    411.541167,
+    1.496667
+  ],
+  "six runs": [
+    413.037833,
+    1.291417
+  ],
+  "six lives taken": [
+    414.32925,
+    1.611208
+  ],
+  "six captures": [
+    415.940458,
+    1.292583
+  ],
+  "six releases": [
+    417.233042,
+    1.39925
+  ],
+  "six marks": [
+    418.632292,
+    1.208833
+  ],
+  "seven targets hit": [
+    419.841125,
+    1.649625
+  ],
+  "seven runs": [
+    421.49075,
+    1.369958
+  ],
+  "seven lives taken": [
+    422.860708,
+    1.73525
+  ],
+  "seven captures": [
+    424.595958,
+    1.404208
+  ],
+  "seven releases": [
+    426.000167,
+    1.481458
+  ],
+  "seven marks": [
+    427.481625,
+    1.254
+  ],
+  "eight targets hit": [
+    428.735625,
+    1.465208
+  ],
+  "eight runs": [
+    430.200833,
+    1.231583
+  ],
+  "eight lives taken": [
+    431.432417,
+    1.571333
+  ],
+  "eight captures": [
+    433.00375,
+    1.309917
+  ],
+  "eight releases": [
+    434.313667,
+    1.405292
+  ],
+  "eight marks": [
+    435.718958,
+    1.189417
+  ],
+  "nine targets hit": [
+    436.908375,
+    1.611458
+  ],
+  "nine runs": [
+    438.519833,
+    1.3945
+  ],
+  "nine lives taken": [
+    439.914333,
+    1.721
+  ],
+  "nine captures": [
+    441.635333,
+    1.404875
+  ],
+  "nine releases": [
+    443.040208,
+    1.473792
+  ],
+  "nine marks": [
+    444.514,
+    1.261042
+  ]
+}

@@ -1,4 +1,5 @@
-const LOCALES = { fr: "fr-FR", en: "en-GB" };
+import { createEnglishAudio } from "./english-audio.js";
+
 const SMALL_ENGLISH_NUMBERS = [
   "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
   "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen",
@@ -10,7 +11,7 @@ const ENGLISH_NOTES = {
   "Éliminé": "Eliminated.",
 };
 
-function englishNumber(value) {
+export function englishNumber(value) {
   if (value < 0) return "minus " + englishNumber(-value);
   if (value < 20) return SMALL_ENGLISH_NUMBERS[value];
   if (value < 100) {
@@ -69,56 +70,49 @@ export function visitAnnouncement(turn, family, mode, language = "fr") {
   return turn.note ? score + " " + turn.note + "." : score;
 }
 
-export function speechPlan(message, language) {
-  const isMaximum = message.startsWith("One hundred and eighty!");
-  const call = language === "en" ? message.match(/^((?:\w+ )?\w+ hundred and) ([\w-]+!)(?: (.+))?$/i) : null;
-  if (call) {
-    const segments = [
-      { text: call[1], rate: 1.03, pitch: 0.91, volume: 0.92 },
-      { text: call[2], rate: isMaximum ? 0.68 : 0.86, pitch: isMaximum ? 1.24 : 1.12, volume: 1 },
-    ];
-    if (call[3]) segments.push({ text: call[3], rate: 0.96, pitch: 1, volume: 0.94 });
-    return segments;
-  }
-  const frenchMaximum = message === "Cent quatre-vingts !";
-  if (frenchMaximum) return [{ text: message, rate: 0.77, pitch: 1.16, volume: 1 }];
-  const emphatic = message.endsWith("!");
-  return [{ text: message, rate: emphatic ? 0.87 : 0.96, pitch: emphatic ? 1.1 : 1, volume: 1 }];
-}
-
 export function createAnnouncer(report = () => {}) {
   const synthesis = window.speechSynthesis;
-  const supported = Boolean(synthesis && window.SpeechSynthesisUtterance);
+  const frenchSupported = Boolean(synthesis && window.SpeechSynthesisUtterance);
+  const english = createEnglishAudio(report);
   const unavailable = "La voix n’a pas pu lire l’annonce. Vérifie les voix installées ou réessaie avec « Tester le 180 ».";
+
+  function stop() {
+    english.stop();
+    if (frenchSupported) synthesis.cancel();
+    report("");
+  }
+
   return {
-    supported,
-    stop() {
-      if (supported) synthesis.cancel();
-      report("");
-    },
+    supported: frenchSupported || english.supported,
+    frenchSupported,
+    englishSupported: english.supported,
+    prepareEnglish: english.prepare,
+    stop,
     say(message, language = "fr") {
-      if (!supported) return;
-      report("");
+      stop();
+      if (language === "en") {
+        void english.say(message);
+        return;
+      }
+      if (!frenchSupported) {
+        report(unavailable);
+        return;
+      }
       try {
-        synthesis.cancel();
-        const lang = language === "en" ? "en" : "fr";
-        const locale = LOCALES[lang];
-        const voices = synthesis.getVoices().filter((voice) => voice.lang.toLowerCase().split("-")[0] === lang);
-        const preferred = (voice) => voice.lang.toLowerCase() === locale.toLowerCase();
+        const voices = synthesis.getVoices().filter((voice) => /^fr\b/i.test(voice.lang));
+        const preferred = (voice) => voice.lang.toLowerCase() === "fr-fr";
         const voice = voices.find((entry) => entry.localService && preferred(entry))
           ?? voices.find((entry) => entry.localService) ?? voices.find(preferred) ?? voices[0];
-        for (const { text, rate, pitch, volume } of speechPlan(message, lang)) {
-          const utterance = new SpeechSynthesisUtterance(text);
-          utterance.lang = voice?.lang ?? locale;
-          utterance.rate = rate;
-          utterance.pitch = pitch;
-          utterance.volume = volume;
-          if (voice) utterance.voice = voice;
-          utterance.onerror = (event) => {
-            if (event.error !== "canceled" && event.error !== "interrupted") report(unavailable);
-          };
-          synthesis.speak(utterance);
-        }
+        const utterance = new SpeechSynthesisUtterance(message);
+        const maximum = message === "Cent quatre-vingts !";
+        utterance.lang = voice?.lang ?? "fr-FR";
+        utterance.rate = maximum ? 0.77 : message.endsWith("!") ? 0.87 : 0.96;
+        utterance.pitch = maximum ? 1.16 : message.endsWith("!") ? 1.1 : 1;
+        if (voice) utterance.voice = voice;
+        utterance.onerror = (event) => {
+          if (event.error !== "canceled" && event.error !== "interrupted") report(unavailable);
+        };
+        synthesis.speak(utterance);
       } catch {
         report(unavailable);
       }
