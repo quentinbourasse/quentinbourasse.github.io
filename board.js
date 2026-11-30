@@ -20,6 +20,11 @@ export function dartAtPoint(x, y) {
   return [segment, 1];
 }
 
+export function dartAtBoardPoint([x, y]) {
+  const radius = SCALE * RINGS[5];
+  return dartAtPoint(CENTER + x * radius, CENTER + y * radius);
+}
+
 function slice(context, angle, inner, outer, color) {
   const start = angle - STEP / 2;
   const end = angle + STEP / 2;

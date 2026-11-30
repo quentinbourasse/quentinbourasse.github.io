@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101110">
   <meta name="description" content="Le tableau de score local pour vos parties de fléchettes. Jouez au 301, au 501, au Cricket et plus encore.">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
   <title>Darts Master · Tableau de score</title>
   <link rel="icon" href="./icon.png" type="image/png">
   <link rel="stylesheet" href="./styles.css">
@@ -21,6 +21,7 @@
       </a>
       <nav class="navigation" aria-label="Navigation principale">
         <a data-nav="play" href="#accueil" aria-current="page">Jouer</a>
+        <a data-nav="ranking" href="#classement">Classement</a>
         <a data-nav="history" href="#historique">Historique</a>
         <a data-nav="rules" href="#regles">Règles</a>
       </nav>
@@ -34,7 +35,7 @@
         <div class="hero-content">
           <div class="hero-kicker"><span aria-hidden="true"></span> TABLEAU DE SCORE</div>
           <h1 id="hero-title" tabindex="-1">À vous de<br> <em>jouer.</em></h1>
-          <p>Choisissez votre mode, invitez vos amis et comptez vos points lancer après lancer.</p>
+          <p>Jouez entre amis et saisissez vos lancers au clavier, sur la cible tactile ou avec la caméra.</p>
           <div class="hero-actions">
             <button class="button primary" type="button" data-setup="501" id="quick-start"><span aria-hidden="true">▶</span><span id="quick-start-label">Lancer un 501</span></button>
             <a class="button secondary" href="#modes">Voir les modes <span aria-hidden="true">↓</span></a>
@@ -109,6 +110,7 @@
             <h2 id="winner-title" tabindex="-1"></h2>
             <p id="winner-detail"></p>
             <button id="rematch" class="button primary" type="button">Rejouer</button>
+            <a class="button secondary" href="#classement">Classement</a>
             <a class="button secondary" href="#historique">Historique</a>
           </div>
           <div id="live-entry">
@@ -121,10 +123,35 @@
             <div class="segmented entry-toggle" id="entry-toggle" role="group" aria-label="Méthode de saisie">
               <button type="button" data-entry="keypad" aria-pressed="true">Clavier de score</button>
               <button type="button" data-entry="board" aria-pressed="false">Cible tactile</button>
+              <button type="button" data-entry="camera" aria-pressed="false">Caméra</button>
             </div>
             <div id="keypad"></div>
             <div id="board-entry" hidden>
               <canvas id="board" width="520" height="520" role="img" aria-label="Cible interactive, aussi disponible via le clavier de score"></canvas>
+            </div>
+            <div id="camera-entry" class="camera-entry" hidden>
+              <div class="camera-toolbar">
+                <button id="camera-toggle" type="button" class="button secondary">Activer la caméra</button>
+                <label id="camera-device-field" hidden>Caméra utilisée<select id="camera-device"></select></label>
+              </div>
+              <p class="field-help camera-privacy">Les images restent sur cet appareil.</p>
+              <p id="camera-status" class="camera-status" role="status">Activez la caméra pour cadrer la cible.</p>
+              <div class="camera-toolbar" id="camera-actions" hidden>
+                <button id="camera-calibrate" type="button" class="button secondary">Calibrer la cible</button>
+                <button id="camera-reference" type="button" class="button secondary">Prendre une référence</button>
+                <button id="camera-detect" type="button" class="button secondary">Détecter un impact</button>
+              </div>
+              <div class="camera-proposal" id="camera-proposal" hidden>
+                <strong id="camera-score" aria-live="polite"></strong>
+                <div class="camera-toolbar">
+                  <button id="camera-confirm" type="button" class="button primary">Valider le lancer</button>
+                  <button id="camera-discard" type="button" class="button secondary">Ignorer</button>
+                </div>
+              </div>
+              <div class="camera-stage" id="camera-stage" hidden>
+                <video id="camera-video" playsinline muted aria-label="Aperçu de la caméra"></video>
+                <canvas id="camera-overlay" aria-hidden="true"></canvas>
+              </div>
             </div>
             <div class="special-keys" id="special-keys"></div>
           </div>
@@ -138,6 +165,28 @@
         <h2 id="end-stats-title">Statistiques par joueur</h2>
         <div id="end-stats-grid" class="stats-grid"></div>
       </section>
+    </section>
+
+    <section id="ranking-view" class="inner-view" hidden aria-labelledby="ranking-title">
+      <div class="section-heading page-heading">
+        <div>
+          <h1 id="ranking-title" tabindex="-1">Classement</h1>
+          <p>Les parties à plusieurs, en individuel ou en équipe, alimentent ce classement local.</p>
+        </div>
+        <a class="text-link" href="#historique">Historique <span aria-hidden="true">↗</span></a>
+      </div>
+      <p class="empty-history" id="ranking-empty" hidden>Le classement apparaîtra après la première partie à plusieurs.</p>
+      <div id="ranking-results" hidden>
+        <ol class="podium" id="podium" aria-label="Trois premiers joueurs"></ol>
+        <section class="panel ranking-table-panel" aria-labelledby="ranking-table-title">
+          <h2 id="ranking-table-title">Tous les joueurs</h2>
+          <table class="ranking-table" aria-labelledby="ranking-table-title" aria-describedby="ranking-help">
+            <thead><tr><th scope="col">Rang</th><th scope="col">Joueur</th><th scope="col">Victoires</th><th scope="col">Parties</th><th scope="col">Série</th></tr></thead>
+            <tbody id="ranking-rows"></tbody>
+          </table>
+          <p id="ranking-help" class="field-help">Garde le même nom d’une partie à l’autre. Le classement compare les victoires, puis le taux de victoire et le nom. La série compte les victoires consécutives. Une égalité ne compte pas comme une victoire.</p>
+        </section>
+      </div>
     </section>
 
     <section id="history-view" class="inner-view" hidden aria-labelledby="history-title">
@@ -173,6 +222,16 @@
         <article class="panel"><h2>Tour de l’horloge</h2><p>Touchez les numéros de 1 à 20 dans l’ordre, puis le bull. Vous pouvez imposer les doubles ou les triples. Avec les doubles, terminez sur le bull à 50. Avec les autres réglages, les deux bulls sont valides. Le premier joueur à terminer gagne.</p></article>
         <article class="panel"><h2>Score libre</h2><p>Choisissez de 1 à 30 tours par joueur. Tous les points s’additionnent. Les joueurs ayant le meilleur total à la fin remportent la partie. En solo, cherchez à battre votre propre score.</p></article>
       </div>
+      <section class="panel rules-guide">
+        <h2>Jouer en équipe</h2>
+        <p>En 2 contre 2 ou 3 contre 3, les joueurs alternent entre les deux équipes. Les coéquipiers partagent le score, les cibles fermées au Cricket et la progression au Tour de l’horloge. En Score libre, chacun joue le nombre de tours choisi.</p>
+        <p>Une victoire d’équipe compte pour chacun de ses membres au classement. Le bilan détaille la contribution individuelle de chaque joueur.</p>
+      </section>
+      <section class="panel rules-guide">
+        <h2>Saisie avec la caméra</h2>
+        <p>Dans une partie, sélectionnez Caméra et autorisez l’accès sur cet appareil. Gardez la caméra fixe et cadrez la cible entière. Calibrez le bord extérieur des doubles 20, 6, 3 et 11 dans cet ordre.</p>
+        <p>Prenez une image de référence avant le lancer, puis demandez la détection quand l’image est stable. Touchez la pointe sur l’aperçu pour saisir ou corriger le score, puis validez. Gardez les fléchettes en place jusqu’à la fin du tour.</p>
+      </section>
     </section>
     <p class="sr-only" id="announcement" role="status" aria-atomic="true"></p>
   </main>
@@ -195,7 +254,7 @@
         <div class="scoring-controls">
           <div id="x01-options">
             <label class="check-field"><input id="double-out" type="checkbox" checked> Double de finition</label>
-            <label class="check-field"><input id="handicap" type="checkbox"> Score de départ par joueur</label>
+            <label class="check-field"><input id="handicap" type="checkbox"> <span id="handicap-label">Score de départ par joueur</span></label>
           </div>
           <div id="cricket-field" hidden>
             <label>Comptage du Cricket
@@ -225,13 +284,21 @@
           </div>
         </div>
       </fieldset>
-      <label>Nombre de joueurs
+      <label>Format
+        <select id="setup-format">
+          <option value="">Individuel</option>
+          <option value="2">2 contre 2</option>
+          <option value="3">3 contre 3</option>
+        </select>
+      </label>
+      <label id="player-count-field">Nombre de joueurs
         <select id="player-count">
           <option value="1">1 joueur</option><option value="2" selected>2 joueurs</option><option value="3">3 joueurs</option>
           <option value="4">4 joueurs</option><option value="5">5 joueurs</option><option value="6">6 joueurs</option>
         </select>
       </label>
       <div id="player-fields" class="player-fields"></div>
+      <p class="field-help" id="team-order" hidden>Ordre des tours · A1, B1, A2, B2<span id="team-third" hidden>, A3, B3</span>.</p>
       <p class="field-help" id="handicap-help" hidden>De 2 à 1 001 points. Un champ vide utilise le score du mode.</p>
       <p class="notice" id="replace-note" hidden>Démarrer une partie remplacera la partie en cours.</p>
       <button class="button primary dialog-submit" id="start-game" type="submit">Démarrer <span aria-hidden="true">→</span></button>

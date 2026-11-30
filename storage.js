@@ -1,4 +1,4 @@
-import { validConfig, validGame } from "./game.js";
+import { validConfig, validGame, winningTeams } from "./game.js";
 
 export const STORAGE_KEY = "darts-master:v1";
 const BACKUP_FORMAT = "darts-master-history";
@@ -8,13 +8,24 @@ export function emptyProfile() {
   return { game: null, history: [], entry: "keypad" };
 }
 
+function validResultTeams({ config, teams, winners }) {
+  if (!config.teamSize) return teams === undefined;
+  return Array.isArray(teams) && teams.length === 2
+    && teams.every((team) => team && Number.isSafeInteger(team.value) && team.value >= 0
+      && (config.mode !== "cricket"
+        || (Number.isInteger(team.closedTargets) && team.closedTargets >= 0 && team.closedTargets <= 7)))
+    && winners.length === winningTeams(winners).length * config.teamSize;
+}
+
 function validResult(result) {
   return result && typeof result.id === "string" && result.id.length > 0 && result.id.length <= 80
     && validConfig(result.config)
     && typeof result.endedAt === "number" && Number.isFinite(new Date(result.endedAt).getTime())
     && Array.isArray(result.winners) && result.winners.length > 0
+    && new Set(result.winners).size === result.winners.length
     && result.winners.every((index) => Number.isInteger(index)
       && index >= 0 && index < result.config.names.length)
+    && validResultTeams(result)
     && Array.isArray(result.players) && result.players.length === result.config.names.length
     && result.players.every((player) => player && ["value", "darts", "points", "best"].every(
       (key) => Number.isSafeInteger(player[key]) && player[key] >= 0,
@@ -32,7 +43,7 @@ export function decodeProfile(raw) {
     }
     const game = validGame(saved.game) ? saved.game : null;
     const history = Array.isArray(saved.history) ? saved.history.filter(validResult) : [];
-    const entry = saved.entry === "board" ? "board" : "keypad";
+    const entry = ["board", "camera"].includes(saved.entry) ? saved.entry : "keypad";
     return {
       profile: { game, history, entry },
       damaged: game !== saved.game || !Array.isArray(saved.history) || history.length !== saved.history.length,
@@ -49,9 +60,15 @@ export function saveGame(profile, game, state, endedAt) {
     const { id, config } = game;
     const players = state.players.map(({ value, darts, points, best, turns, marks }) => ({
       value, darts, points, best, turns,
-      ...(state.family === "cricket" && { closedTargets: marks.filter((mark) => mark === 3).length }),
+      ...(state.family === "cricket" && !state.teams && { closedTargets: marks.filter((mark) => mark === 3).length }),
     }));
     const result = { id, config, players, winners: state.winners, endedAt: previous?.endedAt ?? endedAt };
+    if (state.teams) {
+      result.teams = state.teams.map(({ value, marks }) => ({
+        value,
+        ...(state.family === "cricket" && { closedTargets: marks.filter((mark) => mark === 3).length }),
+      }));
+    }
     history = [result, ...history.filter((item) => item.id !== id)];
   } else if (previous) {
     history = history.filter((result) => result.id !== game.id);

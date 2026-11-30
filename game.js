@@ -3,6 +3,7 @@ export const FREE_ROUNDS = { min: 1, max: 30 };
 export const STARTING_SCORE = { min: 2, max: 1001 };
 export const CRICKET_SCORING = { standard: "Avec points", none: "Sans points", cutthroat: "Cut-Throat" };
 export const CLOCK_RINGS = { any: "Tous les segments", double: "Doubles uniquement", triple: "Triples uniquement" };
+export const DEFAULT_TEAM_NAMES = ["Équipe A", "Équipe B"];
 export const MODES = {
   "501": { title: "501", family: "x01" },
   "301": { title: "301", family: "x01" },
@@ -38,10 +39,29 @@ function integerInRange(value, { min, max }) {
   return Number.isInteger(value) && value >= min && value <= max;
 }
 
+function validName(name) {
+  return typeof name === "string" && name.trim() && name.length <= 24;
+}
+
+function validTeams(config) {
+  if (config.teamSize === undefined) return config.teamNames === undefined;
+  return [2, 3].includes(config.teamSize) && config.names.length === config.teamSize * 2
+    && Array.isArray(config.teamNames) && config.teamNames.length === 2 && config.teamNames.every(validName);
+}
+
+export function teamIndex(playerIndex) {
+  return playerIndex % 2;
+}
+
+export function winningTeams(winners) {
+  return [...new Set(winners.map(teamIndex))];
+}
+
 export function validConfig(config) {
   return config && typeof config.mode === "string" && Object.hasOwn(MODES, config.mode)
     && Array.isArray(config.names) && config.names.length >= 1 && config.names.length <= 6
-    && config.names.every((name) => typeof name === "string" && name.trim() && name.length <= 24)
+    && config.names.every(validName)
+    && validTeams(config)
     && typeof config.doubleOut === "boolean"
     && integerInRange(config.rounds, FREE_ROUNDS)
     && (config.cricketScoring === undefined ? typeof config.cricketPoints === "boolean"
@@ -51,7 +71,7 @@ export function validConfig(config) {
       || (typeof config.clockRing === "string" && Object.hasOwn(CLOCK_RINGS, config.clockRing)))
     && (config.startingScores === undefined
       || (MODES[config.mode].family === "x01" && Array.isArray(config.startingScores)
-        && config.startingScores.length === config.names.length
+        && config.startingScores.length === (config.teamSize ? 2 : config.names.length)
         && config.startingScores.every((score) => integerInRange(score, STARTING_SCORE))));
 }
 
@@ -62,22 +82,22 @@ export function validGame(game) {
     && game.actions.every((action) => action === null || validDart(action));
 }
 
-function scoreCricketDart(player, players, dart, scoring) {
+function scoreCricketDart(side, sides, player, dart, scoring) {
   const target = CRICKET_TARGETS.indexOf(dart[0]);
   if (target === -1) return 0;
-  const added = Math.min(3 - player.marks[target], dart[1]);
-  player.marks[target] += added;
+  const added = Math.min(3 - side.marks[target], dart[1]);
+  side.marks[target] += added;
   player.points += added;
   const extra = (dart[1] - added) * dart[0];
   if (!extra || scoring === "none") return 0;
 
-  const open = players.filter((opponent) => opponent !== player && opponent.marks[target] < 3);
+  const open = sides.filter((opponent) => opponent !== side && opponent.marks[target] < 3);
   if (!open.length) return 0;
   if (scoring === "cutthroat") {
     for (const opponent of open) opponent.value += extra;
     return extra * open.length;
   }
-  player.value += extra;
+  side.value += extra;
   return extra;
 }
 
@@ -110,18 +130,28 @@ export function evaluateGame(game) {
   const family = MODES[config.mode].family;
   const scoring = cricketScoring(config);
   const startingValue = family === "x01" ? Number(config.mode) : family === "clock" ? 1 : 0;
+  const side = (name, index) => ({
+    name, value: config.startingScores?.[index] ?? startingValue,
+    marks: CRICKET_TARGETS.map(() => 0), closedAt: null,
+  });
+  const teams = config.teamSize ? config.teamNames.map(side) : null;
   const players = config.names.map((name, index) => ({
-    name, value: config.startingScores?.[index] ?? startingValue, marks: CRICKET_TARGETS.map(() => 0),
-    darts: 0, turns: 0, points: 0, best: 0, closedAt: null,
+    ...(teams ? { name, value: 0, marks: [] } : side(name, index)),
+    darts: 0, turns: 0, points: 0, best: 0,
   }));
-  const state = { family, players, current: 0, round: 1, darts: [], journal: [], winners: [] };
-  let startOfTurn = players[0].value;
+  const sides = teams ?? players;
+  const sideOf = teams ? teamIndex : (index) => index;
+  const state = { family, players, teams, current: 0, round: 1, darts: [], journal: [], winners: [] };
+  let winners = [];
+  let startOfTurn = sides[0].value;
   let startOfTurnMarks = 0;
   let cricketTurnPoints = 0;
 
   for (const [actionIndex, action] of actions.entries()) {
-    if (state.winners.length) break;
+    if (winners.length) break;
     const player = players[state.current];
+    const currentSide = sideOf(state.current);
+    const competitor = sides[currentSide];
     let bust = false;
     if (action !== null) {
       const [segment, multiplier] = action;
@@ -130,27 +160,32 @@ export function evaluateGame(game) {
       player.darts += 1;
 
       if (family === "x01") {
-        const remaining = player.value - score;
+        const remaining = competitor.value - score;
         bust = remaining < 0 || (config.doubleOut
           && (remaining === 1 || (remaining === 0 && multiplier !== 2)));
-        player.value = bust ? startOfTurn : remaining;
-        if (player.value === 0) state.winners = [state.current];
+        competitor.value = bust ? startOfTurn : remaining;
+        if (competitor.value === 0) winners = [currentSide];
       } else if (family === "cricket") {
-        cricketTurnPoints += scoreCricketDart(player, players, action, scoring);
-        if (player.closedAt === null && player.marks.every((marks) => marks === 3)) player.closedAt = actionIndex;
-        const winner = cricketWinner(players, state.current, scoring);
-        if (winner !== -1) state.winners = [winner];
+        cricketTurnPoints += scoreCricketDart(competitor, sides, player, action, scoring);
+        if (competitor.closedAt === null && competitor.marks.every((marks) => marks === 3)) {
+          competitor.closedAt = actionIndex;
+        }
+        const winner = cricketWinner(sides, currentSide, scoring);
+        if (winner !== -1) winners = [winner];
       } else if (family === "clock") {
-        if (hitsClockTarget(player.value, segment, multiplier, config.clockRing)) player.value += 1;
-        if (player.value === 22) state.winners = [state.current];
+        if (hitsClockTarget(competitor.value, segment, multiplier, config.clockRing)) {
+          competitor.value += 1;
+          player.points += 1;
+        }
+        if (competitor.value === 22) winners = [currentSide];
       } else {
-        player.value += score;
+        competitor.value += score;
       }
     }
 
-    if (action === null || state.darts.length === 3 || bust || state.winners.length) {
+    if (action === null || state.darts.length === 3 || bust || winners.length) {
       const change = family === "cricket" ? cricketTurnPoints
-        : family === "x01" ? startOfTurn - player.value : player.value - startOfTurn;
+        : family === "x01" ? startOfTurn - competitor.value : competitor.value - startOfTurn;
       const marks = family === "cricket" ? player.points - startOfTurnMarks : 0;
       player.turns += 1;
       if (family === "x01" || family === "free") {
@@ -160,7 +195,7 @@ export function evaluateGame(game) {
       state.journal.push({
         playerIndex: state.current, round: state.round, darts: state.darts, bust, change, marks,
       });
-      if (state.winners.length) {
+      if (winners.length) {
         state.darts = [];
         break;
       }
@@ -168,16 +203,17 @@ export function evaluateGame(game) {
       state.current = (state.current + 1) % players.length;
       if (state.current === 0) state.round += 1;
       if (family === "free" && state.round > config.rounds) {
-        const max = Math.max(...players.map((entry) => entry.value));
-        state.winners = players.flatMap((entry, index) => entry.value === max ? [index] : []);
+        const max = Math.max(...sides.map((entry) => entry.value));
+        winners = sides.flatMap((entry, index) => entry.value === max ? [index] : []);
         state.round = config.rounds;
       }
       state.darts = [];
-      startOfTurn = players[state.current].value;
+      startOfTurn = sides[sideOf(state.current)].value;
       startOfTurnMarks = players[state.current].points;
       cricketTurnPoints = 0;
     }
   }
+  state.winners = teams ? players.flatMap((_, index) => winners.includes(teamIndex(index)) ? [index] : []) : winners;
   return state;
 }
 
