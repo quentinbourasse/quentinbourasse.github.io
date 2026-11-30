@@ -8,8 +8,12 @@ import {
 import { dartFromClick, drawBoard } from "./board.js";
 import { createCameraInput } from "./camera.js";
 import { buildLeaderboard, playerKey } from "./leaderboard.js";
+import { AIM_OPTIONS, countDarts, impactLabel, validAim } from "./impacts.js";
+import { impactSelection, playerDirectory, playerStats } from "./player-stats.js";
 import { MORPION_GRID, VARIANT_MODES, variantOptions } from "./variants.js";
 import { createAnnouncer, visitAnnouncement } from "./announcer.js";
+import { botDart } from "./bot.js";
+import { BOT_LEVELS, BOT_NAME, MATCH_LIMIT, supportsBot, supportsSets, undoActions } from "./match.js";
 
 const $ = (id) => document.getElementById(id);
 const setup = $("setup");
@@ -40,6 +44,8 @@ let setupGame = null;
 let view = "home";
 let externalRevision = 0;
 let historyShown = historyPageSize;
+let botTimer;
+let selectedPlayer;
 
 function element(tag, className, content) {
   const node = document.createElement(tag);
@@ -128,6 +134,7 @@ function renderRoute(moveFocus = false) {
   const hash = window.location.hash;
   view = Object.hasOwn(routes, hash) ? routes[hash] : "home";
   if (view === "game" && !profile.game) view = "home";
+  if (view !== "ranking" && $("player-profile").open) $("player-profile").close();
   for (const name of views) $(name + "-view").hidden = name !== view;
   for (const link of document.querySelectorAll("[data-nav]")) {
     const active = link.dataset.nav === view || (link.dataset.nav === "play" && ["home", "game"].includes(view));
@@ -142,6 +149,7 @@ function renderRoute(moveFocus = false) {
   }
   if (view === "history") renderHistory();
   if (view === "ranking") renderRanking();
+  scheduleBot();
 
   if (hash === "#modes") {
     $("modes").scrollIntoView();
@@ -160,7 +168,7 @@ function navigateToGame() {
 function renderHome() {
   const quick = $("quick-start");
   const resumable = profile.game && !gameEnded(state);
-  $("quick-start-label").textContent = resumable ? "Reprendre la partie" : "Lancer un 501";
+  $("quick-start-label").textContent = resumable ? "Reprendre la partie" : "Lancer un match";
   quick.dataset.resume = String(Boolean(resumable));
   renderHistoryList($("recent-games"), profile.history.slice(0, 3), false);
 }
@@ -185,6 +193,12 @@ function initModeCatalog() {
   }
   $("variant-cards").replaceChildren(...cards);
   $("variant-rules").replaceChildren(...rules);
+  for (const [value, title] of Object.entries(BOT_LEVELS)) {
+    $("bot-scoring").append(new Option(title, value));
+    $("bot-precision").append(new Option(title, value));
+  }
+  $("sets-to-win").max = MATCH_LIMIT;
+  $("legs-to-win").max = MATCH_LIMIT;
 }
 
 function namedField(title, placeholder, value, index, type) {
@@ -240,12 +254,16 @@ function renderPlayerFields() {
   rememberFields("team-score", setupTeamScores);
   const mode = $("setup-mode").value;
   const handicap = MODES[mode].family === "x01" && $("handicap").checked;
+  const againstBot = $("setup-format").value === "bot";
   const teamSize = Number($("setup-format").value);
-  const count = Number($("player-count").value);
+  const count = againstBot ? 1 : Number($("player-count").value);
   const individualField = (_, index) => {
     const field = element("div", "player-field");
-    field.append(playerNameField(index, "Nom du joueur " + (index + 1)));
-    if (handicap) field.append(startingScoreField("Départ du joueur " + (index + 1), mode, setupScores[index], index, "startScore"));
+    field.append(playerNameField(index, againstBot ? "Ton nom" : "Nom du joueur " + (index + 1)));
+    if (handicap) {
+      const title = againstBot ? "Ton score de départ" : "Départ du joueur " + (index + 1);
+      field.append(startingScoreField(title, mode, setupScores[index], index, "startScore"));
+    }
     return field;
   };
   const fields = teamSize ? DEFAULT_TEAM_NAMES.map((defaultName, index) => {
@@ -258,6 +276,11 @@ function renderPlayerFields() {
     }
     return roster;
   }) : Array.from({ length: count }, individualField);
+  if (againstBot && handicap) {
+    const field = element("div", "player-field bot-start-score");
+    field.append(startingScoreField("Score de départ du bot", mode, setupScores[1], 1, "startScore"));
+    fields.push(field);
+  }
   $("player-fields").replaceChildren(...fields);
   $("handicap-help").hidden = !handicap;
 }
@@ -275,12 +298,25 @@ function renderSetupOptions() {
     option.disabled = Number(option.value) < min || Number(option.value) > max;
   }
   count.value = Math.max(min, Math.min(max, Number(count.value)));
-  const teamSize = Number($("setup-format").value);
-  $("player-count-field").hidden = Boolean(teamSize);
+  const format = $("setup-format");
+  format.querySelector('[value="bot"]').disabled = !supportsBot(mode);
+  if (format.value === "bot" && !supportsBot(mode)) format.value = "";
+  const againstBot = format.value === "bot";
+  const teamSize = Number(format.value);
+  for (const option of $("setup-mode").options) {
+    option.disabled = againstBot && !supportsBot(option.value);
+  }
+  $("bot-options").hidden = !againstBot;
+  $("player-count-field").hidden = Boolean(teamSize) || againstBot;
   $("team-order").hidden = !teamSize;
   $("team-third").hidden = teamSize !== 3;
   $("handicap-label").textContent = teamSize ? "Score de départ par équipe" : "Score de départ par joueur";
-  const solo = !teamSize && Number($("player-count").value) < 2;
+  const solo = !againstBot && !teamSize && Number($("player-count").value) < 2;
+  const series = supportsSets(mode) && (againstBot || teamSize || Number(count.value) === 2);
+  $("match-options").hidden = !series;
+  $("match-fields").hidden = !series || !$("match-sets").checked;
+  $("sets-to-win").disabled = $("match-fields").hidden;
+  $("legs-to-win").disabled = $("match-fields").hidden;
   const cricket = $("cricket-scoring");
   cricket.querySelector('[value="cutthroat"]').disabled = solo;
   if (solo && cricket.value === "cutthroat") cricket.value = "standard";
@@ -308,17 +344,22 @@ function renderSetupOptions() {
   }
 }
 
-function openSetup(mode, config = profile.game?.config) {
+function openSetup(mode, config = profile.game?.config, format) {
   setupGame = profile.game;
-  setupNames = config ? [...config.names] : [];
+  setupNames = config?.bot ? [config.names[0]] : config ? [...config.names] : [];
   const savedScores = config?.mode === mode ? config.startingScores ?? [] : [];
   setupScores = config?.teamSize ? [] : [...savedScores];
   setupTeamScores = config?.teamSize ? [...savedScores] : [];
   setupTeamNames = config?.teamNames ? [...config.teamNames] : [];
   $("player-fields").replaceChildren();
   $("setup-mode").value = mode;
-  $("setup-format").value = config?.teamSize ?? "";
+  $("setup-format").value = format ?? (config?.bot && supportsBot(mode) ? "bot" : config?.teamSize ?? "");
   $("player-count").value = config?.names.length ?? (mode === "clock" || mode === "free" ? 1 : 2);
+  $("bot-scoring").value = config?.bot?.scoring ?? "club";
+  $("bot-precision").value = config?.bot?.precision ?? "club";
+  $("match-sets").checked = Boolean(config?.match);
+  $("sets-to-win").value = config?.match?.setsToWin ?? 2;
+  $("legs-to-win").value = config?.match?.legsToWin ?? 3;
   $("double-out").checked = config && MODES[config.mode].family === "x01" ? config.doubleOut : mode !== "301";
   $("handicap").checked = savedScores.length > 0;
   $("cricket-scoring").value = config ? cricketScoring(config) : "standard";
@@ -334,6 +375,7 @@ function openSetup(mode, config = profile.game?.config) {
   }
   renderPlayerFields();
   setup.showModal();
+  scheduleBot();
 }
 
 function scoreboardValue(side, config) {
@@ -354,6 +396,21 @@ function resultNames(config, winners) {
   return resultWinners(config, winners).map((index) => names[index]);
 }
 
+function isBotTurn() {
+  return Boolean(profile.game?.config.bot && state?.current === 1 && !gameEnded(state) && !state.match?.intermission);
+}
+
+function scheduleBot() {
+  window.clearTimeout(botTimer);
+  if (view !== "game" || setup.open || document.hidden || !isBotTurn()) return;
+  const game = profile.game;
+  botTimer = window.setTimeout(() => {
+    if (view === "game" && !setup.open && !document.hidden && profile.game === game && isBotTurn()) {
+      record(botDart(game.config, state), game.actions, true);
+    }
+  }, 620);
+}
+
 function renderScoreboard() {
   const { config } = profile.game;
   const list = element("ul", "players-list");
@@ -361,7 +418,7 @@ function renderScoreboard() {
   const winners = resultWinners(config, state.winners);
   const tied = winners.length > 1;
   (state.teams ?? state.players).forEach((side, index) => {
-    const active = current === index && !gameEnded(state);
+    const active = current === index && !gameEnded(state) && !state.match?.intermission;
     const winner = winners.includes(index);
     const row = element("li", "player-score" + (active ? " active" : "") + (winner ? " winner" : ""));
     const info = element("div");
@@ -371,6 +428,12 @@ function renderScoreboard() {
       : winner ? (tied ? "Égalité" : "Victoire") : identity;
     if (config.startingScores) label += (label ? " · " : "") + "Départ " + config.startingScores[index];
     if (label) info.append(element("small", "", label));
+    if (state.match) {
+      const { sets, legs } = state.match;
+      const setText = sets[index] + (sets[index] === 1 ? " set" : " sets");
+      const legText = legs[index] + (legs[index] === 1 ? " manche" : " manches");
+      info.append(element("small", "match-score", setText + " · " + legText));
+    }
     if (state.teams) {
       const members = config.names.filter((_, memberIndex) => teamIndex(memberIndex) === index);
       info.append(element("small", "team-members", members.join(" · ")));
@@ -469,10 +532,21 @@ function renderMultiplier() {
 
 function renderEntry(target) {
   let entry = profile.entry;
-  if (entry === "board" && !drawBoard($("board"), target)) entry = "keypad";
-  $("keypad").hidden = entry !== "keypad";
-  $("board-entry").hidden = entry !== "board";
-  $("camera-entry").hidden = entry !== "camera";
+  const automatic = isBotTurn();
+  if (entry === "board" && !automatic && !drawBoard($("board"), target)) entry = "keypad";
+  $("entry-toggle").hidden = automatic;
+  $("keypad").hidden = automatic || entry !== "keypad";
+  $("board-entry").hidden = automatic || entry !== "board";
+  $("camera-entry").hidden = automatic || entry !== "camera";
+  $("special-keys").hidden = automatic;
+  const aim = $("aim-choice");
+  const turn = aimTurn();
+  if (aim.dataset.turn !== turn) {
+    aim.dataset.turn = turn;
+    aim.value = "";
+    renderAim();
+  }
+  $("throw-aim").hidden = automatic;
   const useCamera = view === "game" && entry === "camera";
   camera.show(useCamera ? {
     id: profile.game.id, turn: state.journal.length, actions: profile.game.actions,
@@ -492,9 +566,22 @@ function renderEntry(target) {
   renderMultiplier();
 }
 
+function aimTurn() {
+  return profile.game ? profile.game.id + ":" + state.journal.length : "";
+}
+
+function renderAim() {
+  const aim = $("aim-choice").value;
+  $("throw-aim").querySelector("summary").textContent = aim ? "Visée · " + AIM_OPTIONS[aim] : "Renseigner la visée";
+}
+
 function gameSettings(config) {
   const family = MODES[config.mode].family;
-  const format = config.teamSize ? config.teamSize + " contre " + config.teamSize + " · " : "";
+  const parts = [];
+  if (config.teamSize) parts.push(config.teamSize + " contre " + config.teamSize);
+  if (config.bot) parts.push("Bot · Score " + BOT_LEVELS[config.bot.scoring] + " / Précision " + BOT_LEVELS[config.bot.precision]);
+  if (config.match) parts.push(config.match.setsToWin + (config.match.setsToWin === 1 ? " set à gagner" : " sets à gagner"));
+  const format = parts.length ? parts.join(" · ") + " · " : "";
   if (family === "x01") {
     const finish = config.doubleOut ? "Double de finition" : "Finition libre";
     return format + finish + (config.startingScores ? " · Handicap" : "");
@@ -608,26 +695,45 @@ function renderVariantBoard(config, board = $("variant-board"), finished = false
   if (selected !== undefined) grid.children[Number(selected)]?.focus({ preventScroll: true });
 }
 
+function setScoreText(match) {
+  return match.sets.join(" – ") + " en sets";
+}
+
+function renderMatchOverview(config) {
+  const overview = $("match-overview");
+  overview.hidden = !state.match;
+  if (!state.match) return;
+  const { setNumber, legNumber, starter } = state.match;
+  const target = config.match.legsToWin + (config.match.legsToWin === 1 ? " manche pour gagner le set" : " manches pour gagner le set");
+  overview.replaceChildren(element("strong", "", "Set " + setNumber + " · Manche " + legNumber),
+    element("span", "", setScoreText(state.match) + " · " + target),
+    element("span", "", "Premier lancer · " + config.names[starter]));
+}
+
 function renderGame() {
   const { config, actions } = profile.game;
   const ended = gameEnded(state);
+  const intermission = Boolean(state.match?.intermission);
+  const automatic = isBotTurn();
   const player = state.players[state.current];
   const side = state.teams?.[teamIndex(state.current)] ?? player;
   $("game-title").textContent = MODES[config.mode].title;
   $("game-subtitle").textContent = gameSettings(config);
   $("game-result").hidden = !ended;
   $("end-stats").hidden = !ended;
-  $("live-entry").hidden = ended;
+  $("live-entry").hidden = ended || intermission;
+  $("match-interval").hidden = !intermission;
   $("result-variant-board").hidden = true;
   $("result-variant-board").replaceChildren();
-  $("pass").hidden = ended;
-  $("entry-panel").setAttribute("aria-labelledby", ended ? "winner-title" : "turn-title");
+  $("pass").hidden = ended || intermission || automatic;
+  $("entry-panel").setAttribute("aria-labelledby", ended ? "winner-title" : intermission ? "match-interval-title" : "turn-title");
   $("undo").disabled = !actions.length;
   $("voice-controls").hidden = !announcer.supported;
   $("voice-toggle").setAttribute("aria-pressed", String(profile.voice));
   $("voice-language").options[0].disabled = !announcer.frenchSupported;
   $("voice-language").options[1].disabled = !announcer.englishSupported;
   $("voice-language").value = profile.voiceLanguage;
+  renderMatchOverview(config);
   renderScoreboard();
   renderJournal();
   if (ended) {
@@ -635,10 +741,11 @@ function renderGame() {
     const names = resultNames(config, state.winners);
     if (!names.length) $("winner-title").textContent = "Défi terminé à zéro";
     else if (names.length > 1) $("winner-title").textContent = "Égalité · " + names.join(", ");
-    else $("winner-title").textContent = state.teams ? "Victoire · " + names[0] : names[0] + " remporte la partie";
+    else $("winner-title").textContent = state.teams ? "Victoire · " + names[0] : names[0] + (config.match ? " remporte le match" : " remporte la partie");
     const first = state.winners[0];
     const winnerTeam = teamIndex(first);
-    $("winner-detail").textContent = !names.length ? "Rejoue pour aller jusqu’au bull."
+    $("winner-detail").textContent = state.match ? setScoreText(state.match)
+      : !names.length ? "Rejoue pour aller jusqu’au bull."
       : state.teams
       ? teamSummary(config, state.teams[winnerTeam], winnerTeam)
       : summaryLabel(config, state.players[first]);
@@ -647,9 +754,23 @@ function renderGame() {
     return;
   }
 
+  if (intermission) {
+    camera.show(view === "game" && profile.entry === "camera" ? {
+      id: profile.game.id, turn: state.journal.length, actions,
+    } : null);
+    const { winner, setWon, legs, nextStarter } = state.match;
+    const name = (config.teamNames ?? config.names)[winner];
+    $("match-interval-kind").textContent = setWon ? "FIN DE SET" : "FIN DE MANCHE";
+    $("match-interval-title").textContent = (setWon ? "Set gagné · " : "Manche gagnée · ") + name;
+    $("match-interval-detail").textContent = (setWon ? setScoreText(state.match) : legs.join(" – ") + " dans le set")
+      + " · Prochain premier lancer " + config.names[nextStarter];
+    return;
+  }
+
   $("turn-title").textContent = player.name;
   const maxRounds = state.family === "free" ? config.rounds : state.maxRounds;
-  const round = "Tour " + state.round + (maxRounds ? " / " + maxRounds : "");
+  const leg = state.match ? "Set " + state.match.setNumber + " · Manche " + state.match.legNumber + " · " : "";
+  const round = leg + "Tour " + state.round + (maxRounds ? " / " + maxRounds : "");
   $("turn-round").textContent = state.teams ? round + " · " + side.name : round;
   const maxDarts = state.maxDarts ?? 3;
   const slots = Array.from({ length: maxDarts }, (_, index) => {
@@ -678,7 +799,7 @@ function renderGame() {
     target = state.target?.[0] ?? (config.mode === "killer" && !player.killer ? config.variant.numbers[state.current] : undefined);
     hint = variantHint(config, side, player);
   }
-  $("turn-hint").textContent = hint;
+  $("turn-hint").textContent = automatic ? "Le bot lance. " + hint : hint;
   const lastTurn = state.journal.at(-1);
   const justBusted = !state.darts.length && lastTurn?.bust;
   $("bust-notice").hidden = !justBusted;
@@ -687,24 +808,28 @@ function renderGame() {
   renderEntry(target);
 }
 
-function record(dart, expectedActions) {
+function record(dart, expectedActions, automated = false) {
+  const turn = aimTurn();
+  const aim = $("aim-choice").value;
   multiplier = 1;
   renderMultiplier();
   return editProfile(() => {
     if (expectedActions && profile.game?.actions !== expectedActions) return false;
-    return recordDart(dart);
+    return recordDart(dart, automated, aimTurn() === turn ? aim : "");
   });
 }
 
-function recordDart(dart) {
-  if (!profile.game || gameEnded(state)) return false;
+function recordDart(dart, automated, aim) {
+  if (!profile.game || gameEnded(state) || state.match?.intermission || isBotTurn() !== automated) return false;
+  if (automated && (view !== "game" || setup.open || document.hidden)) return false;
   if (dart && profile.game.config.mode === "morpion" && state.extra.cell === null) {
     announce("Choisissez une case libre avant de lancer.");
     return false;
   }
   const previous = state.current;
   const turnsBefore = state.journal.length;
-  const game = { ...profile.game, actions: [...profile.game.actions, dart] };
+  const action = automated ? { bot: dart } : dart && validAim(aim) ? { dart, aim } : dart;
+  const game = { ...profile.game, actions: [...profile.game.actions, action] };
   const next = evaluateGame(game);
   persist(saveGame(profile, game, next, Date.now()), next);
   renderRoute();
@@ -716,6 +841,10 @@ function recordDart(dart) {
   }
   if (gameEnded(next)) {
     if (view === "game") $("winner-title").focus();
+    return true;
+  }
+  if (next.match?.intermission) {
+    if (view === "game") $("match-interval-title").focus();
     return true;
   }
   const message = dart === null ? "Tour passé" : dartLabel(dart);
@@ -744,9 +873,10 @@ function renderHistoryList(container, results, filtered) {
     const names = resultNames(config, winners);
     const time = element("time", "", dateFormat.format(result.endedAt));
     time.dateTime = new Date(result.endedAt).toISOString();
-    const format = config.teamSize ? " · " + config.teamSize + "v" + config.teamSize : "";
+    const format = config.teamSize ? " · " + config.teamSize + "v" + config.teamSize : config.bot ? " · Bot" : "";
     const outcome = names.length ? (names.length > 1 ? "Égalité · " : "") + names.join(", ") : "Défi terminé à zéro";
-    row.append(element("strong", "", MODES[config.mode].title + format), element("span", "", outcome), time);
+    const score = result.match ? " · " + setScoreText(result.match) : "";
+    row.append(element("strong", "", MODES[config.mode].title + format), element("span", "", outcome + score), time);
     return row;
   });
   container.replaceChildren(...rows);
@@ -771,7 +901,7 @@ function renderRanking() {
     const card = element("li", "podium-place podium-place-" + (index + 1));
     const label = player.wins === 1 ? "victoire" : "victoires";
     const position = index === 0 ? "1re place" : (index + 1) + "e place";
-    card.append(element("span", "podium-rank", position), element("strong", "podium-name", player.name),
+    card.append(element("span", "podium-rank", position), playerLink(player.name, "podium-name"),
       element("span", "podium-wins", player.wins + " " + label));
     return card;
   });
@@ -779,13 +909,103 @@ function renderRanking() {
   $("podium").dataset.count = podium.length;
   const rows = ranking.map((player, index) => {
     const row = element("tr");
-    const name = element("th", "", player.name);
+    const name = element("th");
     name.scope = "row";
+    name.append(playerLink(player.name));
     row.append(element("td", "rank-number", index + 1), name, element("td", "rank-wins", player.wins),
       element("td", "", player.games), element("td", "", player.streak));
     return row;
   });
   $("ranking-rows").replaceChildren(...rows);
+
+  const rankedKeys = new Set(ranking.map(({ name }) => playerKey(name)));
+  const unranked = playerDirectory(profile.history).filter(([key]) => !rankedKeys.has(key));
+  $("unranked-players").hidden = unranked.length === 0;
+  $("unranked-list").replaceChildren(...unranked.map(([, name]) => {
+    const item = element("li");
+    item.append(playerLink(name));
+    return item;
+  }));
+}
+
+function playerLink(name, className = "") {
+  const link = button(name, "player-link " + className, () => openPlayerProfile(name));
+  link.setAttribute("aria-label", "Voir la fiche de " + name);
+  return link;
+}
+
+function openPlayerProfile(name) {
+  selectedPlayer = playerKey(name);
+  const stats = playerStats(profile.history, selectedPlayer);
+  const modes = $("player-mode");
+  modes.replaceChildren(new Option("Tous les modes", ""), ...MODE_ORDER.filter((mode) => stats.modes.has(mode))
+    .map((mode) => new Option(MODES[mode].title, mode)));
+  $("player-title").textContent = name;
+  $("impact-aim").value = "";
+  $("impact-breakdown").open = false;
+  renderPlayerProfile(stats);
+  $("player-profile").showModal();
+}
+
+function renderPlayerProfile(stats = playerStats(profile.history, selectedPlayer, $("player-mode").value)) {
+  const competitive = stats.games - stats.solo;
+  const winRate = competitive ? numberFormat.format(stats.wins / competitive * 100) + " %" : "—";
+  const metrics = [
+    ["Parties", stats.games], ["Victoires", stats.wins], ["Défaites", stats.losses], ["Égalités", stats.draws],
+    ["Taux de victoire", winRate], ["Fléchettes lancées", stats.darts],
+  ];
+  if (stats.solo) metrics.push(["Parties en solo", stats.solo]);
+  if (!Object.keys(stats.averages).length) metrics.push(["Moyenne par volée", "—", true]);
+  for (const [unit, { points, turns, best }] of Object.entries(stats.averages)) {
+    metrics.push(["Moyenne par volée", numberFormat.format(points / turns) + " " + unit, true],
+      ["Meilleure volée", numberFormat.format(best) + " " + unit, true]);
+  }
+  $("player-metrics").replaceChildren(...metrics.map(([label, value, wide]) => {
+    const metric = element("div", wide ? "wide-metric" : "");
+    metric.append(element("dt", "", label), element("dd", "", value));
+    return metric;
+  }));
+  const scope = $("player-mode").value ? "" : "Les points regroupent le 301, le 501, le 701 et le score libre. Le Cricket se mesure en marques. ";
+  $("player-average-help").textContent = scope + "La moyenne utilise les parties dont le nombre de volées a été enregistré.";
+
+  const select = $("impact-aim");
+  const previous = select.value;
+  select.replaceChildren(new Option("Toutes les fléchettes", ""), new Option(AIM_OPTIONS["20"], "20"),
+    new Option("Tous les doubles visés", "double"), ...Object.keys(stats.aims)
+      .filter((aim) => aim.startsWith("D")).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)))
+      .map((aim) => new Option(AIM_OPTIONS[aim], aim)));
+  select.value = Array.from(select.options).some((option) => option.value === previous) ? previous : "";
+  renderImpactMap(stats);
+}
+
+function renderImpactMap(stats) {
+  const aim = $("impact-aim").value;
+  const counts = impactSelection(stats, aim);
+  const darts = countDarts(counts);
+  const misses = counts.M ?? 0;
+  const hits = Object.entries(counts).filter(([zone]) => zone !== "M").sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "fr", { numeric: true }));
+  $("impact-data").hidden = darts === 0;
+  $("impact-empty").hidden = darts > 0;
+  if (!darts) {
+    $("impact-empty").textContent = aim
+      ? "Aucun lancer avec cette visée. Utilise « Renseigner la visée » pendant une partie pour alimenter ce filtre."
+      : "Aucun impact enregistré pour ces parties. La carte se remplit à mesure que tu termines de nouvelles parties.";
+    return;
+  }
+
+  const coverage = !aim && darts < stats.darts ? " sur " + numberFormat.format(stats.darts) : "";
+  const leaders = hits.filter(([, count]) => count === hits[0][1]);
+  const mostHit = leaders.length === 1 ? " · Zone la plus touchée · " + impactLabel(leaders[0][0])
+    : leaders.length === 2 ? " · Zones les plus touchées · " + leaders.map(([zone]) => impactLabel(zone)).join(", ") : "";
+  $("impact-summary").textContent = numberFormat.format(darts) + coverage + " fléchettes analysées · "
+    + numberFormat.format(misses) + " manquée" + (misses === 1 ? "" : "s") + mostHit;
+  $("impact-board").hidden = !drawBoard($("impact-board"), undefined, counts);
+  $("impact-legend").hidden = $("impact-board").hidden || !hits.length;
+  $("impact-zones").replaceChildren(...[...hits, ...(misses ? [["M", misses]] : [])].map(([zone, count]) => {
+    const row = element("li");
+    row.append(element("span", "", impactLabel(zone)), element("strong", "", numberFormat.format(count)));
+    return row;
+  }));
 }
 
 function resultStats(config, players, winners) {
@@ -803,16 +1023,16 @@ function resultStats(config, players, winners) {
     if (family === "x01" || family === "free") {
       if (family === "x01" && !config.teamSize) {
         metrics.push(["Score de départ", config.startingScores?.[index] ?? Number(config.mode)]);
-        metrics.push(["Points restants", player.value]);
+        metrics.push([config.match ? "Reste en dernière manche" : "Points restants", player.value]);
       }
       metrics.push(["Points marqués", player.points], ["Moyenne par 3 fléchettes", average], ["Meilleure volée", player.best + " pts"]);
     } else if (family === "cricket") {
       const scoring = cricketScoring(config);
-      if (!config.teamSize && scoring !== "none") {
+      if (!config.teamSize && !config.match && scoring !== "none") {
         metrics.push([scoring === "cutthroat" ? "Points de pénalité" : "Points marqués", player.value]);
       }
       const closed = player.closedTargets ?? player.marks?.filter((mark) => mark === 3).length;
-      if (!config.teamSize && closed !== undefined) metrics.push(["Cibles fermées", closed + " / 7"]);
+      if (!config.teamSize && !config.match && closed !== undefined) metrics.push(["Cibles fermées", closed + " / 7"]);
       metrics.push(["Marques validées", player.points], ["Marques par 3 fléchettes", average]);
       if (player.turns !== undefined) metrics.push(["Meilleure volée", player.best + " marque(s)"]);
     } else if (family === "clock") {
@@ -846,13 +1066,18 @@ function openResult(result) {
     $("details").close();
     openSetup(config.mode, config);
   });
-  const teamResults = teams?.map((team, index) => {
+  const teamResults = !result.match ? teams?.map((team, index) => {
     const row = element("div", "team-result");
     row.append(element("strong", "", config.teamNames[index]), element("span", "", teamSummary(config, team, index)));
     return row;
-  }) ?? [];
+  }) ?? [] : [];
+  const matches = result.match ? [
+    element("strong", "", setScoreText(result.match)),
+    element("p", "field-help", result.match.setScores.map((score, index) => "Set " + (index + 1) + " · " + score.join(" – ")).join(" | ")),
+  ] : [];
   $("details-content").replaceChildren(
     element("p", "turn-hint", dateFormat.format(result.endedAt) + " · " + gameSettings(config)),
+    ...matches,
     ...teamResults,
     ...resultStats(config, players, winners),
     replay,
@@ -941,6 +1166,12 @@ $("skip-link").addEventListener("click", (event) => {
 });
 $("new-game").addEventListener("click", () => openSetup(profile.game.config.mode));
 $("rematch").addEventListener("click", () => openSetup(profile.game.config.mode));
+$("bot-start").addEventListener("click", () => {
+  const mode = profile.game?.config.mode;
+  openSetup(supportsBot(mode) ? mode : "501", profile.game?.config, "bot");
+});
+setup.addEventListener("close", scheduleBot);
+document.addEventListener("visibilitychange", scheduleBot);
 for (const id of ["setup-mode", "setup-format", "player-count"]) {
   $(id).addEventListener("change", () => {
     renderSetupOptions();
@@ -951,6 +1182,7 @@ $("handicap").addEventListener("change", renderPlayerFields);
 $("cricket-scoring").addEventListener("change", renderSetupOptions);
 $("clock-ring").addEventListener("change", renderSetupOptions);
 $("clock-bull").addEventListener("change", renderSetupOptions);
+$("match-sets").addEventListener("change", renderSetupOptions);
 $("player-fields").addEventListener("input", () => {
   for (const input of $("player-fields").querySelectorAll("[data-player-name], [data-team-name]")) input.setCustomValidity("");
 });
@@ -972,10 +1204,20 @@ function distinctNames(fields, message) {
 
 $("setup-form").addEventListener("submit", (event) => {
   event.preventDefault();
-  const names = distinctNames(setupFields("player-name"), "Chaque joueur doit avoir un nom distinct pour le classement.");
+  const playerFields = setupFields("player-name");
+  const names = distinctNames(playerFields, "Chaque joueur doit avoir un nom distinct pour le classement.");
   if (!names) return;
   const mode = $("setup-mode").value;
-  const teamSize = Number($("setup-format").value);
+  const format = $("setup-format").value;
+  const teamSize = Number(format);
+  if (format === "bot") {
+    if (playerKey(names[0]) === playerKey(BOT_NAME)) {
+      playerFields[0].setCustomValidity("Choisis un nom différent du bot.");
+      playerFields[0].reportValidity();
+      return;
+    }
+    names.push(BOT_NAME);
+  }
   const config = {
     names,
     mode,
@@ -992,6 +1234,12 @@ $("setup-form").addEventListener("submit", (event) => {
     if (!teamNames) return;
     config.teamSize = teamSize;
     config.teamNames = teamNames;
+  }
+  if (format === "bot") {
+    config.bot = { scoring: $("bot-scoring").value, precision: $("bot-precision").value };
+  }
+  if (!$("match-fields").hidden) {
+    config.match = { setsToWin: $("sets-to-win").valueAsNumber, legsToWin: $("legs-to-win").valueAsNumber };
   }
   const startingScores = setupFields(teamSize ? "team-score" : "start-score");
   if (startingScores.length) {
@@ -1021,8 +1269,22 @@ $("history-export").addEventListener("click", exportHistory);
 $("history-import").addEventListener("click", () => $("history-file").click());
 $("history-file").addEventListener("change", importHistory);
 $("history-protect").addEventListener("click", protectStorage);
+$("aim-choice").addEventListener("change", renderAim);
+$("player-mode").addEventListener("change", () => renderPlayerProfile());
+$("impact-aim").addEventListener("change", () => {
+  renderImpactMap(playerStats(profile.history, selectedPlayer, $("player-mode").value));
+});
 $("board").addEventListener("click", (event) => record(dartFromClick(event, $("board"))));
 $("pass").addEventListener("click", () => record(null));
+$("next-leg").addEventListener("click", () => editProfile(() => {
+  if (!profile.game || !state.match?.intermission) return;
+  const game = { ...profile.game, actions: [...profile.game.actions, { nextLeg: true }] };
+  const next = evaluateGame(game);
+  multiplier = 1;
+  persist(saveGame(profile, game, next, Date.now()), next);
+  renderRoute();
+  if (view === "game") $("turn-title").focus();
+}));
 $("game-view").addEventListener("click", () => {
   if (profile.voice && profile.voiceLanguage === "en") announcer.prepareEnglish();
 }, { capture: true });
@@ -1052,13 +1314,13 @@ $("voice-test").addEventListener("click", () => {
 $("undo").addEventListener("click", () => editProfile(() => {
   if (!profile.game?.actions.length) return;
   announcer.stop();
-  const game = { ...profile.game, actions: profile.game.actions.slice(0, -1) };
+  const game = { ...profile.game, actions: undoActions(profile.game) };
   const next = evaluateGame(game);
   persist(saveGame(profile, game, next, Date.now()), next);
   multiplier = 1;
   renderRoute();
   if (view === "game" && $("undo").disabled) $("turn-title").focus();
-  announce("Dernière action annulée. Au tour de " + next.players[next.current].name + ".");
+  announce(next.match?.intermission ? "Retour à la fin de manche." : "Dernière action annulée. Au tour de " + next.players[next.current].name + ".");
 }));
 $("entry-toggle").addEventListener("click", (event) => {
   const entry = event.target.dataset.entry;
@@ -1075,6 +1337,7 @@ function applyExternalProfile(raw) {
   loadProfile(raw);
   if (setup.open) setup.close();
   if ($("details").open) $("details").close();
+  if ($("player-profile").open) $("player-profile").close();
   renderStorage();
   renderRoute();
   announce("Partie mise à jour depuis un autre onglet.");
@@ -1089,6 +1352,7 @@ window.addEventListener("storage", (event) => {
 
 initModeCatalog();
 initKeypad();
+for (const [aim, label] of Object.entries(AIM_OPTIONS)) $("aim-choice").append(new Option(label, aim));
 try {
   loadProfile(localStorage.getItem(STORAGE_KEY));
 } catch {

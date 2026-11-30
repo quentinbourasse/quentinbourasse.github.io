@@ -8,7 +8,7 @@ export function buildLeaderboard(history) {
   const players = new Map();
   const games = [...history].reverse().sort((a, b) => a.endedAt - b.endedAt);
   for (const { config, winners } of games) {
-    if (config.names.length < 2) continue;
+    if (config.names.length < 2 || config.bot) continue;
     const tied = (config.teamSize ? winningTeams(winners).length : winners.length) > 1;
     const winningPlayers = new Set(winners.map((index) => playerKey(config.names[index])));
     const participants = new Map(config.names.map((name) => [playerKey(name), name]));

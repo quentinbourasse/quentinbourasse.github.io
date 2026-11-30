@@ -37,7 +37,8 @@
           <h1 id="hero-title" tabindex="-1">À vous de<br> <em>jouer.</em></h1>
           <p>Jouez entre amis et saisissez vos lancers au clavier, sur la cible tactile ou avec la caméra.</p>
           <div class="hero-actions">
-            <button class="button primary" type="button" data-setup="501" id="quick-start"><span aria-hidden="true">▶</span><span id="quick-start-label">Lancer un 501</span></button>
+            <button class="button primary" type="button" data-setup="501" id="quick-start"><span aria-hidden="true">▶</span><span id="quick-start-label">Lancer un match</span></button>
+            <button class="button secondary" id="bot-start" type="button">Adversaire virtuel</button>
             <a class="button secondary" href="#modes">Voir les modes <span aria-hidden="true">↓</span></a>
           </div>
         </div>
@@ -98,6 +99,7 @@
       <div class="match-layout">
         <section class="panel scoreboard-panel" aria-labelledby="scoreboard-title">
           <h2 id="scoreboard-title">Tableau de score</h2>
+          <div id="match-overview" class="match-overview" hidden></div>
           <div id="scoreboard"></div>
           <div id="journal">
             <h3>Dernières volées</h3>
@@ -114,6 +116,12 @@
             <button id="rematch" class="button primary" type="button">Rejouer</button>
             <a class="button secondary" href="#classement">Classement</a>
             <a class="button secondary" href="#historique">Historique</a>
+          </div>
+          <div id="match-interval" class="game-result" hidden>
+            <p class="eyebrow" id="match-interval-kind">FIN DE MANCHE</p>
+            <h2 id="match-interval-title" tabindex="-1"></h2>
+            <p id="match-interval-detail"></p>
+            <button id="next-leg" class="button primary" type="button">Lancer la manche suivante</button>
           </div>
           <div id="live-entry">
             <div class="turn-heading">
@@ -157,6 +165,12 @@
               </div>
             </div>
             <div class="special-keys" id="special-keys"></div>
+            <details class="throw-aim" id="throw-aim">
+              <summary>Renseigner la visée</summary>
+              <label for="aim-choice" class="sr-only">Zone visée</label>
+              <select id="aim-choice" aria-describedby="aim-help"><option value="">Visée non renseignée</option></select>
+              <p id="aim-help" class="field-help">Ce choix s’applique aux prochains lancers de la volée et permet de filtrer la carte des impacts.</p>
+            </details>
           </div>
           <div class="turn-actions">
             <button class="button secondary" id="undo" type="button"><span aria-hidden="true">↶</span> Annuler</button>
@@ -189,14 +203,19 @@
       <div id="ranking-results" hidden>
         <ol class="podium" id="podium" aria-label="Trois premiers joueurs"></ol>
         <section class="panel ranking-table-panel" aria-labelledby="ranking-table-title">
-          <h2 id="ranking-table-title">Tous les joueurs</h2>
+          <h2 id="ranking-table-title">Joueurs classés</h2>
           <table class="ranking-table" aria-labelledby="ranking-table-title" aria-describedby="ranking-help">
             <thead><tr><th scope="col">Rang</th><th scope="col">Joueur</th><th scope="col">Victoires</th><th scope="col">Parties</th><th scope="col">Série</th></tr></thead>
             <tbody id="ranking-rows"></tbody>
           </table>
-          <p id="ranking-help" class="field-help">Garde le même nom d’une partie à l’autre. Le classement compare les victoires, puis le taux de victoire et le nom. La série compte les victoires consécutives. Une égalité ne compte pas comme une victoire.</p>
+          <p id="ranking-help" class="field-help">Sélectionne un joueur pour ouvrir sa fiche. Le classement compare les victoires, puis le taux de victoire et le nom. La série compte les victoires consécutives.</p>
         </section>
       </div>
+      <section id="unranked-players" class="panel unranked-players" aria-labelledby="unranked-title" hidden>
+        <h2 id="unranked-title">Fiches hors classement</h2>
+        <p class="field-help">Joueurs de parties en solo ou contre le bot.</p>
+        <ul id="unranked-list"></ul>
+      </section>
     </section>
 
     <section id="history-view" class="inner-view" hidden aria-labelledby="history-title">
@@ -230,6 +249,11 @@
         <h2>Jouer en équipe</h2>
         <p>En 2 contre 2 ou 3 contre 3, les joueurs alternent entre les deux équipes. Les coéquipiers partagent le score, les cibles fermées au Cricket et la progression au Tour de l’horloge. En Score libre, chacun joue le nombre de tours choisi.</p>
         <p>Une victoire d’équipe compte pour chacun de ses membres au classement. Le bilan détaille la contribution individuelle de chaque joueur.</p>
+      </section>
+      <section class="panel rules-guide">
+        <h2>Adversaire virtuel et sets</h2>
+        <p>Le bot joue automatiquement en 301, 501 ou Cricket. Son niveau de score et sa précision sur les doubles et le bull se règlent séparément. Les matchs contre le bot restent dans l’historique et ne rapportent pas de victoire au classement.</p>
+        <p>En 301, 501, 701 et Cricket, deux joueurs ou deux équipes peuvent jouer en sets. Gagnez le nombre de manches choisi pour prendre un set, puis le nombre de sets choisi pour remporter le match. Le premier joueur change à chaque manche.</p>
       </section>
       <section class="panel rules-guide">
         <h2>Saisie avec la caméra</h2>
@@ -290,16 +314,32 @@
       <label>Format
         <select id="setup-format">
           <option value="">Individuel</option>
+          <option value="bot">Adversaire virtuel</option>
           <option value="2">2 contre 2</option>
           <option value="3">3 contre 3</option>
         </select>
       </label>
+      <fieldset class="scoring-options" id="bot-options" hidden>
+        <legend>Niveau de l’adversaire</legend>
+        <div class="match-fields">
+          <label>Score<select id="bot-scoring"></select></label>
+          <label>Précision sur les doubles et le bull<select id="bot-precision"></select></label>
+        </div>
+      </fieldset>
       <label id="player-count-field">Nombre de joueurs
         <select id="player-count">
           <option value="1">1 joueur</option><option value="2" selected>2 joueurs</option><option value="3">3 joueurs</option>
           <option value="4">4 joueurs</option><option value="5">5 joueurs</option><option value="6">6 joueurs</option>
         </select>
       </label>
+      <fieldset class="scoring-options" id="match-options" hidden>
+        <legend>Format du match</legend>
+        <label class="check-field"><input id="match-sets" type="checkbox"> Jouer en sets</label>
+        <div class="match-fields" id="match-fields" hidden>
+          <label>Sets à gagner<input id="sets-to-win" type="number" min="1" max="5" value="2" required></label>
+          <label>Manches à gagner par set<input id="legs-to-win" type="number" min="1" max="5" value="3" required></label>
+        </div>
+      </fieldset>
       <div id="player-fields" class="player-fields"></div>
       <p class="field-help" id="team-order" hidden>Ordre des tours · A1, B1, A2, B2<span id="team-third" hidden>, A3, B3</span>.</p>
       <p class="field-help" id="handicap-help" hidden>De 2 à 1 001 points. Un champ vide utilise le score du mode.</p>
@@ -310,6 +350,31 @@
   <dialog id="details" aria-labelledby="details-title">
     <div class="dialog-heading"><h2 id="details-title">Résultat</h2><button class="icon-button" data-close="details" type="button" aria-label="Fermer" autofocus>×</button></div>
     <div id="details-content"></div>
+  </dialog>
+  <dialog id="player-profile" aria-labelledby="player-title">
+    <div class="dialog-heading"><h2 id="player-title"></h2><button class="icon-button" data-close="player-profile" type="button" aria-label="Fermer la fiche" autofocus>×</button></div>
+    <label class="player-mode">Mode de jeu<select id="player-mode"><option value="">Tous les modes</option></select></label>
+    <div class="player-layout">
+      <section aria-labelledby="player-stats-title">
+        <h3 id="player-stats-title">Statistiques</h3>
+        <dl id="player-metrics" class="player-metrics"></dl>
+        <p id="player-average-help" class="field-help"></p>
+      </section>
+      <section class="impact-panel" aria-labelledby="impact-title">
+        <h3 id="impact-title">Carte des impacts</h3>
+        <label>Visée déclarée<select id="impact-aim"><option value="">Toutes les fléchettes</option></select></label>
+        <p id="impact-empty" class="empty-history" role="status" hidden></p>
+        <div id="impact-data" hidden>
+          <p id="impact-summary" class="field-help" role="status"></p>
+          <canvas id="impact-board" width="520" height="520" role="img" aria-label="Carte des impacts par zone" aria-describedby="impact-summary"></canvas>
+          <div id="impact-legend" class="impact-legend" aria-hidden="true"><span>Peu touchée</span><span class="impact-scale"></span><span>Très touchée</span></div>
+          <details id="impact-breakdown">
+            <summary>Détail des zones</summary>
+            <ul id="impact-zones" class="impact-zones"></ul>
+          </details>
+        </div>
+      </section>
+    </div>
   </dialog>
   <noscript><p class="notice shell">Activez JavaScript pour utiliser le tableau de score.</p></noscript>
 </body>

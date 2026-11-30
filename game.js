@@ -1,3 +1,7 @@
+import { evaluateVariant, variantConfigValid, VARIANT_MODES, x01Bust } from "./variants.js";
+import { evaluateMatch, validMatchOptions } from "./match.js";
+import { validAim } from "./impacts.js";
+
 export const CRICKET_TARGETS = [20, 19, 18, 17, 16, 15, 25];
 export const FREE_ROUNDS = { min: 1, max: 30 };
 export const STARTING_SCORE = { min: 2, max: 1001 };
@@ -76,6 +80,7 @@ export function validConfig(config) {
     && Array.isArray(config.names) && config.names.length >= 1 && config.names.length <= 6
     && config.names.every(validName)
     && validTeams(config)
+    && validMatchOptions(config)
     && variantConfigValid(config)
     && typeof config.doubleOut === "boolean"
     && integerInRange(config.rounds, FREE_ROUNDS)
@@ -91,12 +96,20 @@ export function validConfig(config) {
         && config.startingScores.every((score) => integerInRange(score, STARTING_SCORE))));
 }
 
+function validAction(action, config) {
+  if (action === null || validDart(action)) return true;
+  if (!action || typeof action !== "object" || Array.isArray(action)) return false;
+  if (config.match && action.nextLeg === true) return true;
+  if (config.bot && validDart(action.bot)) return true;
+  if (validDart(action.dart) && validAim(action.aim)) return true;
+  return config.mode === "morpion" && Number.isInteger(action.cell) && action.cell >= 0 && action.cell < 9;
+}
+
 export function validGame(game) {
   return game && typeof game.id === "string" && game.id.length > 0 && game.id.length <= 80
     && typeof game.startedAt === "number" && Number.isFinite(new Date(game.startedAt).getTime())
     && validConfig(game.config) && Array.isArray(game.actions)
-    && game.actions.every((action) => action === null || validDart(action) || (game.config.mode === "morpion"
-      && action && Number.isInteger(action.cell) && action.cell >= 0 && action.cell < 9));
+    && game.actions.every((action) => validAction(action, game.config));
 }
 
 function scoreCricketDart(side, sides, player, dart, scoring) {
@@ -143,6 +156,12 @@ function hitsClockTarget(value, segment, multiplier, ring) {
 }
 
 export function evaluateGame(game) {
+  if (game.config.match) return evaluateMatch(game, evaluateLeg);
+  if (game.config.bot) return evaluateLeg({ ...game, actions: game.actions.map((action) => action?.bot ?? action) });
+  return evaluateLeg(game);
+}
+
+function evaluateLeg(game, starter = 0) {
   const { config, actions } = game;
   const family = MODES[config.mode].family;
   if (family === "variant") return evaluateVariant(game, teamIndex);
@@ -159,11 +178,12 @@ export function evaluateGame(game) {
   }));
   const sides = teams ?? players;
   const sideOf = teams ? teamIndex : (index) => index;
-  const state = { family, players, teams, current: 0, round: 1, darts: [], journal: [], winners: [] };
+  const state = { family, players, teams, current: starter, round: 1, darts: [], journal: [], winners: [] };
   let winners = [];
-  let startOfTurn = sides[0].value;
+  let startOfTurn = sides[sideOf(starter)].value;
   let startOfTurnMarks = 0;
   let cricketTurnPoints = 0;
+  let aims = [];
 
   for (const [actionIndex, action] of actions.entries()) {
     if (winners.length) break;
@@ -172,9 +192,11 @@ export function evaluateGame(game) {
     const competitor = sides[currentSide];
     let bust = false;
     if (action !== null) {
-      const [segment, multiplier] = action;
+      const dart = action.dart ?? action;
+      const [segment, multiplier] = dart;
       const score = segment * multiplier;
-      state.darts.push(action);
+      if (action.dart) aims[state.darts.length] = action.aim;
+      state.darts.push(dart);
       player.darts += 1;
 
       if (family === "x01") {
@@ -211,6 +233,7 @@ export function evaluateGame(game) {
       player.best = Math.max(player.best, family === "cricket" ? marks : change);
       state.journal.push({
         playerIndex: state.current, round: state.round, darts: state.darts, bust, change, marks,
+        ...(aims.length > 0 && { aims }),
       });
       if (winners.length) {
         state.darts = [];
@@ -218,13 +241,14 @@ export function evaluateGame(game) {
       }
 
       state.current = (state.current + 1) % players.length;
-      if (state.current === 0) state.round += 1;
+      if (state.current === starter) state.round += 1;
       if (family === "free" && state.round > config.rounds) {
         const max = Math.max(...sides.map((entry) => entry.value));
         winners = sides.flatMap((entry, index) => entry.value === max ? [index] : []);
         state.round = config.rounds;
       }
       state.darts = [];
+      aims = [];
       startOfTurn = sides[sideOf(state.current)].value;
       startOfTurnMarks = players[state.current].points;
       cricketTurnPoints = 0;
@@ -263,5 +287,4 @@ export function checkout(remaining, dartsLeft, doubleOut) {
   }
   return [];
 }
-import { evaluateVariant, variantConfigValid, VARIANT_MODES, x01Bust } from "./variants.js";
 

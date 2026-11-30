@@ -326,20 +326,23 @@ export function evaluateVariant({ config, actions }, teamIndex) {
   };
   const ctx = { config, state, sideOf, sides: teams ?? players, winners: [] };
   let turn = makeTurn(ctx);
+  let aims = [];
   for (const action of actions) {
     if (state.completed) break;
-    if (action && !Array.isArray(action)) {
+    const dart = action?.dart ?? action;
+    if (dart && !Array.isArray(dart)) {
       if (config.mode === "morpion" && !state.darts.length && extra.grid[action.cell] === null) extra.cell = action.cell;
       continue;
     }
-    if (action !== null) {
+    if (dart !== null) {
       if (config.mode === "morpion" && extra.cell === null) continue;
-      state.darts.push(action);
+      if (action.dart) aims[state.darts.length] = action.aim;
+      state.darts.push(dart);
       turn.player.darts += 1;
       turn.side.matchDarts += 1;
       extra.retry = false;
-      if (rule.dart) rule.dart(ctx, turn, action);
-      else if (matches(action, selectTarget(ctx))) rule.hit(ctx, turn, action);
+      if (rule.dart) rule.dart(ctx, turn, dart);
+      else if (matches(dart, selectTarget(ctx))) rule.hit(ctx, turn, dart);
     }
     if (action !== null && !turn.end && !state.completed && state.darts.length < state.maxDarts) continue;
     rule.close?.(ctx, turn);
@@ -350,8 +353,10 @@ export function evaluateVariant({ config, actions }, teamIndex) {
     state.journal.push({
       playerIndex: turn.index, round: state.round, darts: state.darts, change: turn.change,
       marks: turn.marks, bust: turn.bust, note: turn.note,
+      ...(aims.length > 0 && { aims }),
     });
     state.darts = [];
+    aims = [];
     if (state.completed) break;
     advance(ctx, turn, rule, maxRounds);
     if (!state.completed) turn = makeTurn(ctx);

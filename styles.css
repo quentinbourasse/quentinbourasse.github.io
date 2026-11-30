@@ -140,6 +140,10 @@ label { display: grid; gap: .4rem; color: var(--muted); font-size: .88rem; font-
 .panel { min-width: 0; padding: 20px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); }
 .match-layout { display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); align-items: start; gap: 17px; }
 .scoreboard-panel h2 { margin-bottom: 14px; }
+.match-overview { display: grid; gap: 3px; margin-bottom: 13px; padding: 9px 12px; background: #222622; border: 1px solid var(--border); border-radius: 8px; }
+.match-overview strong { color: var(--lime); }
+.match-overview span { color: var(--muted); font-size: .83rem; overflow-wrap: anywhere; }
+.player-score .match-score { color: #cfdfa9; }
 .players-list, .journal-list, .turn-slots { padding: 0; margin: 0; list-style: none; }
 .players-list { display: grid; gap: 7px; }
 .player-score {
@@ -259,6 +263,8 @@ dialog::backdrop { background: #080a08bc; }
 .field-help { color: var(--muted); font-size: .79rem; line-height: 1.4; }
 .scoring-controls .field-help { margin-top: 6px; }
 .player-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.match-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 5px; }
+.bot-start-score { align-content: end; }
 .player-field { min-width: 0; display: grid; gap: 7px; }
 .team-roster {
   min-width: 0; display: grid; align-content: start; gap: 9px; margin: 0; padding: 7px 9px 9px;
@@ -312,6 +318,37 @@ dialog::backdrop { background: #080a08bc; }
 .ranking-table td { font-variant-numeric: tabular-nums; }
 .rank-wins { color: var(--lime); font-weight: 800; }
 .rank-number { color: var(--muted); }
+.player-link {
+  max-width: 100%; min-height: 32px; padding: 2px 0; border: 0; background: transparent; color: var(--text);
+  text-align: inherit; font-weight: 750; overflow-wrap: anywhere; text-decoration: underline;
+  text-decoration-color: #778f4e; text-underline-offset: .22em;
+}
+.player-link:hover, .throw-aim summary:hover, #impact-breakdown summary:hover { color: var(--lime); }
+.unranked-players { margin-top: 16px; }
+.unranked-players ul { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 8px 0 0; padding: 0; list-style: none; }
+.throw-aim { margin-top: 10px; }
+.throw-aim summary, #impact-breakdown summary { min-height: 36px; padding-block: 8px; color: var(--muted); font-size: .85rem; cursor: pointer; }
+.throw-aim select { max-width: 260px; }
+.throw-aim p, #player-average-help { margin-top: 6px; }
+#player-profile { width: min(860px, calc(100% - 24px)); }
+#player-profile .dialog-heading { position: sticky; top: -22px; z-index: 1; padding-block: 5px; background: #1c201b; }
+#player-title { overflow-wrap: anywhere; }
+.player-mode { max-width: 260px; margin-block: 10px 16px; }
+.player-layout { display: grid; grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr); align-items: start; gap: 14px; }
+.player-layout section { min-width: 0; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: #171a16; }
+.player-layout h3 { margin-bottom: 10px; }
+.player-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0; }
+.player-metrics div { display: flex; flex-direction: column; gap: 4px; padding: 9px; background: var(--raised); border-radius: 8px; min-width: 0; }
+.player-metrics .wide-metric { grid-column: 1 / -1; }
+.player-metrics dt { color: var(--muted); font-size: .79rem; }
+.player-metrics dd { margin: 0; font-size: 1.32rem; font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.impact-panel label { max-width: 260px; }
+.impact-panel p { margin-top: 9px; }
+#impact-board { display: block; width: 100%; max-width: 400px; height: auto; margin: 4px auto; }
+.impact-legend { display: flex; justify-content: center; align-items: center; gap: 8px; color: var(--muted); font-size: .75rem; }
+.impact-scale { width: min(75px, 22%); height: 9px; border-radius: 5px; background: linear-gradient(90deg, #654390, #b14c8c, #ed7654, #ffd467); }
+.impact-zones { display: grid; gap: 4px 12px; max-height: 210px; overflow-y: auto; margin: 0; padding: 0; list-style: none; font-size: .83rem; }
+.impact-zones li { display: flex; gap: 10px; justify-content: space-between; border-bottom: 1px solid var(--border); padding: 2px 0; }
 
 @media (max-width: 1020px) {
   .shell { width: calc(100% - 44px); }
@@ -331,6 +368,9 @@ dialog::backdrop { background: #080a08bc; }
 @media (max-width: 680px) {
   .header-inner { grid-template-columns: 1fr auto; gap: 0 10px; min-height: 0; padding-top: 8px; }
   .navigation { grid-row: 2; grid-column: 1 / -1; justify-content: center; gap: clamp(9px, 4vw, 24px); }
+  .player-layout { grid-template-columns: minmax(0, 1fr); }
+  #player-profile { padding: 14px; }
+  #player-profile .dialog-heading { top: -14px; }
 }
 @media (max-width: 515px) {
   .shell { width: calc(100% - 28px); }

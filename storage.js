@@ -1,4 +1,5 @@
-import { gameEnded, validConfig, validGame, winningTeams } from "./game.js";
+import { evaluateGame, gameEnded, validConfig, validGame, winningTeams } from "./game.js";
+import { collectImpacts, validImpacts } from "./impacts.js";
 
 export const STORAGE_KEY = "darts-master:v1";
 const BACKUP_FORMAT = "darts-master-history";
@@ -18,6 +19,24 @@ function validResultTeams({ config, teams, winners }) {
     && winners.length === winningTeams(winners).length * config.teamSize;
 }
 
+function validResultMatch({ config, match, winners }) {
+  if (!config.match) return match === undefined;
+  if (!match || !Array.isArray(match.sets) || match.sets.length !== 2 || !Array.isArray(match.setScores)) return false;
+  const { setsToWin, legsToWin } = config.match;
+  const winningSide = config.teamSize ? winningTeams(winners)[0] : winners[0];
+  const tally = [0, 0];
+  for (const score of match.setScores) {
+    if (!Array.isArray(score) || score.length !== 2 || !score.every((number) => Number.isInteger(number) && number >= 0 && number <= legsToWin)) {
+      return false;
+    }
+    if (score[0] === score[1] || !score.includes(legsToWin)) return false;
+    tally[score.indexOf(legsToWin)] += 1;
+  }
+  return tally.every((score, index) => score === match.sets[index] && score <= setsToWin)
+    && tally[winningSide] === setsToWin && tally[1 - winningSide] < setsToWin
+    && match.setScores.at(-1)?.[winningSide] === legsToWin;
+}
+
 function validResult(result) {
   return result && typeof result.id === "string" && result.id.length > 0 && result.id.length <= 80
     && validConfig(result.config)
@@ -27,12 +46,25 @@ function validResult(result) {
     && result.winners.every((index) => Number.isInteger(index)
       && index >= 0 && index < result.config.names.length)
     && validResultTeams(result)
+    && validResultMatch(result)
     && Array.isArray(result.players) && result.players.length === result.config.names.length
     && result.players.every((player) => player && ["value", "darts", "points", "best"].every(
       (key) => Number.isSafeInteger(player[key]) && player[key] >= 0,
     ) && (player.turns === undefined || (Number.isSafeInteger(player.turns) && player.turns >= 0))
       && (player.closedTargets === undefined
-        || (Number.isInteger(player.closedTargets) && player.closedTargets >= 0 && player.closedTargets <= 7)));
+        || (Number.isInteger(player.closedTargets) && player.closedTargets >= 0 && player.closedTargets <= 7)))
+    && (result.impacts === undefined || validImpacts(result.impacts, result.players));
+}
+
+function restoreLastImpacts(history, game) {
+  const last = history.find((result) => result.id === game?.id && result.impacts === undefined);
+  if (!last || last.config.mode !== game.config.mode || last.players.length !== game.config.names.length
+    || last.config.names.some((name, index) => name !== game.config.names[index])) return history;
+  const state = evaluateGame(game);
+  if (!gameEnded(state)) return history;
+  const impacts = collectImpacts(last.players.length, state.journal);
+  if (!validImpacts(impacts, last.players)) return history;
+  return history.map((result) => result === last ? { ...result, impacts } : result);
 }
 
 export function decodeProfile(raw) {
@@ -46,7 +78,7 @@ export function decodeProfile(raw) {
     const history = Array.isArray(saved.history) ? saved.history.filter(validResult) : [];
     const entry = ["board", "camera"].includes(saved.entry) ? saved.entry : "keypad";
     return {
-      profile: { game, history, entry, voice: saved.voice === true, voiceLanguage: saved.voiceLanguage === "en" ? "en" : "fr" },
+      profile: { game, history: restoreLastImpacts(history, game), entry, voice: saved.voice === true, voiceLanguage: saved.voiceLanguage === "en" ? "en" : "fr" },
       damaged: game !== saved.game || !Array.isArray(saved.history) || history.length !== saved.history.length,
     };
   } catch {
@@ -63,7 +95,11 @@ export function saveGame(profile, game, state, endedAt) {
       value, darts, points, best, turns,
       ...(state.family === "cricket" && !state.teams && { closedTargets: marks.filter((mark) => mark === 3).length }),
     }));
-    const result = { id, config, players, winners: state.winners, endedAt: previous?.endedAt ?? endedAt };
+    const impacts = collectImpacts(players.length, state.journal);
+    const result = { id, config, players, impacts, winners: state.winners, endedAt: previous?.endedAt ?? endedAt };
+    if (state.match) {
+      result.match = { sets: state.match.sets, setScores: state.match.setScores };
+    }
     if (state.teams) {
       result.teams = state.teams.map(({ value, marks, matchDarts }) => ({
         value,

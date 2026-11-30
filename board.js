@@ -1,3 +1,5 @@
+import { impactKey } from "./impacts.js";
+
 const SEGMENTS = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
 const RINGS = [6.35, 15.9, 99, 107, 162, 170];
 const SIZE = 520;
@@ -5,6 +7,8 @@ const CENTER = SIZE / 2;
 const SCALE = 1.25;
 const STEP = Math.PI / 10;
 const FULL_TURN = 2 * Math.PI;
+const ZONE_RINGS = [1, 3, 1, 2];
+const HEAT_COLORS = ["#654390", "#b14c8c", "#ed7654", "#ffd467"];
 
 export function dartAtPoint(x, y) {
   const dx = x - CENTER;
@@ -45,7 +49,7 @@ function circle(context, radius, color) {
   context.stroke();
 }
 
-export function drawBoard(canvas, target) {
+export function drawBoard(canvas, target, impacts) {
   const ratio = Math.min(window.devicePixelRatio || 1, 3);
   canvas.width = SIZE * ratio;
   canvas.height = SIZE * ratio;
@@ -53,24 +57,30 @@ export function drawBoard(canvas, target) {
   if (!context) return false;
   context.scale(ratio, ratio);
   context.translate(CENTER, CENTER);
-  context.strokeStyle = "#84867a";
+  context.strokeStyle = impacts ? "#66696c" : "#84867a";
   context.lineWidth = 1;
   context.font = "bold 20px system-ui, sans-serif";
   context.textAlign = "center";
   context.textBaseline = "middle";
   circle(context, 201, "#101210");
   const edges = RINGS.slice(1);
+  const highest = impacts ? Math.max(0, ...Object.entries(impacts).filter(([zone]) => zone !== "M").map(([, count]) => count)) : 0;
+  function colorFor(segment, ring, fallback) {
+    if (!impacts) return fallback;
+    const hits = impacts[impactKey(segment, ring)] ?? 0;
+    return hits ? HEAT_COLORS[Math.ceil(hits / highest * HEAT_COLORS.length) - 1] : "#292d31";
+  }
   SEGMENTS.forEach((segment, index) => {
     const angle = index * STEP - Math.PI / 2;
     const single = index % 2 === 0 ? "#252721" : "#e5d8b5";
     const multiple = index % 2 === 0 ? "#c94b46" : "#388664";
     const colors = [single, multiple, single, multiple];
-    colors.forEach((color, ring) => slice(context, angle, edges[ring], edges[ring + 1], color));
+    colors.forEach((color, ring) => slice(context, angle, edges[ring], edges[ring + 1], colorFor(segment, ZONE_RINGS[ring], color)));
     context.fillStyle = segment === target ? "#bef55b" : "#eaece5";
     context.fillText(segment, Math.cos(angle) * 230, Math.sin(angle) * 230);
   });
-  circle(context, RINGS[1], "#388664");
-  circle(context, RINGS[0], "#c94b46");
+  circle(context, RINGS[1], colorFor(25, 1, "#388664"));
+  circle(context, RINGS[0], colorFor(25, 2, "#c94b46"));
   if (target === 25) {
     context.strokeStyle = "#bef55b";
     context.lineWidth = 3;
