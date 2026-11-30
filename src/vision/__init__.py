@@ -1,1 +1,0 @@
-"""Classical OpenCV vision pipeline."""
