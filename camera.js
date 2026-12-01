@@ -1,7 +1,18 @@
-import { calibrateBoard, detectDart, detectionArea, grayscale, scoreCameraPoint } from "./camera-scoring.js";
+import { calibrateBoard, createImpactTracker, detectionArea, grayscale } from "./camera-scoring.js";
 import { dartLabel } from "./game.js";
 
 const STEPS = [20, 6, 3, 11];
+const SAMPLE_INTERVAL = 125;
+const STATUSES = {
+  initializing: "Cible dégagée et caméra fixe. Patientez pendant l’initialisation.",
+  ready: "Prêt pour le prochain lancer. Attendez l’affichage du score avant de relancer.",
+  clearing: "Retirez toutes les fléchettes. La détection reprend dès que la cible est dégagée.",
+  paused: "Détection en pause.",
+  motion: "Analyse de l’image…",
+  ambiguous: "Impact incertain. Laissez la cible et la caméra immobiles.",
+  "scene-changed": "L’image a changé. Stabilisez l’éclairage et recalibrez si la caméra a bougé.",
+  "score-rejected": "Score non enregistré. Retirez les fléchettes pour reprendre la détection.",
+};
 const ERRORS = {
   NotAllowedError: "Accès à la caméra refusé. Vérifiez les permissions de ce site dans votre navigateur.",
   NotFoundError: "Aucune caméra détectée sur cet appareil.",
@@ -9,7 +20,7 @@ const ERRORS = {
   OverconstrainedError: "Cette caméra n’est plus disponible. Essayez de réactiver la caméra.",
 };
 
-export function createCameraInput(onScore) {
+export function createCameraInput(onScore, isPaused) {
   const $ = (id) => document.getElementById("camera-" + id);
   const video = $("video");
   const overlay = $("overlay");
@@ -24,14 +35,16 @@ export function createCameraInput(onScore) {
   let generation = 0;
   let calibration = null;
   let points = null;
-  let reference = null;
-  let region = null;
-  let proposal = null;
+  let tracker = null;
+  let lastImpact = null;
+  let timer;
+  let lastFrameTime = -1;
   let waiting = false;
   let context = null;
 
   function status(message) {
-    $("status").textContent = message;
+    const node = $("status");
+    if (node.textContent !== message) node.textContent = message;
   }
 
   function drawOverlay() {
@@ -50,11 +63,11 @@ export function createCameraInput(onScore) {
       }
       preview.stroke();
     }
-    const markers = proposal ? [proposal.point] : points ?? [];
+    const markers = lastImpact ? [lastImpact.point] : points ?? [];
     for (const [x, y] of markers) {
       preview.beginPath();
       preview.arc(x * width, y * height, 5, 0, 2 * Math.PI);
-      preview.fillStyle = proposal ? "#bef55b" : "#ffce85";
+      preview.fillStyle = lastImpact ? "#bef55b" : "#ffce85";
       preview.strokeStyle = "#171b13";
       preview.lineWidth = 2;
       preview.fill();
@@ -72,29 +85,24 @@ export function createCameraInput(onScore) {
     $("toggle").textContent = pending ? "Annuler l’activation" : stream ? "Couper la caméra" : "Activer la caméra";
     $("calibrate").disabled = !ready || waiting;
     $("calibrate").textContent = points ? "Annuler la calibration" : "Calibrer la cible";
-    $("reference").disabled = !ready || !calibration || waiting;
-    $("detect").disabled = !ready || !reference || waiting;
-    $("proposal").hidden = !proposal;
-    $("confirm").disabled = waiting;
-    $("discard").disabled = waiting;
-    overlay.classList.toggle("camera-aim", Boolean(points || calibration));
-    if (proposal) {
-      const [segment, multiplier] = proposal.dart;
-      $("score").textContent = dartLabel(proposal.dart) + " · " + segment * multiplier + " pts";
-    }
+    $("score").hidden = !lastImpact;
+    const score = lastImpact ? dartLabel(lastImpact.dart) + " · " + lastImpact.dart[0] * lastImpact.dart[1] + " pts" : "";
+    if ($("score").textContent !== score) $("score").textContent = score;
+    overlay.classList.toggle("camera-aim", Boolean(points));
     drawOverlay();
   }
 
   function resetCalibration() {
     calibration = null;
     points = null;
-    reference = null;
-    region = null;
-    proposal = null;
+    tracker = null;
+    lastImpact = null;
+    lastFrameTime = -1;
   }
 
   function stop(message = "Activez la caméra pour cadrer la cible.") {
     generation += 1;
+    clearInterval(timer);
     pending = false;
     waiting = false;
     for (const track of stream?.getTracks() ?? []) track.stop();
@@ -148,8 +156,9 @@ export function createCameraInput(onScore) {
       if (request !== generation) return;
       pending = false;
       checkDimensions();
-      status("Cadrez toute la cible, puis calibrez-la.");
+      status("Cadrez la cible vide, puis calibrez-la.");
       render();
+      timer = setInterval(scan, SAMPLE_INTERVAL);
 
       const devices = media.enumerateDevices ? await media.enumerateDevices().catch(() => []) : [];
       if (request !== generation) return;
@@ -167,17 +176,18 @@ export function createCameraInput(onScore) {
   }
 
   function frame() {
-    if (!stream || video.readyState < 2) return null;
+    if (!stream || video.readyState < 2 || lastFrameTime === video.currentTime) return null;
     checkDimensions();
     if (!calibration) {
       render();
       return null;
     }
     try {
+      lastFrameTime = video.currentTime;
       pixels.drawImage(video, 0, 0, capture.width, capture.height);
       return grayscale(pixels.getImageData(0, 0, capture.width, capture.height).data);
     } catch {
-      status("Image momentanément indisponible. Réessayez quand l’aperçu est visible.");
+      status("Image momentanément indisponible.");
       return null;
     }
   }
@@ -187,25 +197,18 @@ export function createCameraInput(onScore) {
   }
 
   function choosePoint(event) {
-    if (waiting || (!points && !calibration)) return;
+    if (waiting || !points) return;
     const rect = overlay.getBoundingClientRect();
     const point = [(event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height];
-    if (points) {
-      points.push(point);
-      if (points.length < 4) {
-        nextStep();
-      } else {
-        calibration = calibrateBoard(points);
-        points = null;
-        region = calibration ? detectionArea(calibration, capture.width, capture.height) : null;
-        status(calibration ? "Cible calibrée. Prenez une référence avant le lancer ou touchez directement un impact."
-          : "Calibration imprécise. Cadrez toute la cible, puis recommencez dans l’ordre 20, 6, 3, 11.");
-      }
+    points.push(point);
+    if (points.length < STEPS.length) {
+      nextStep();
     } else {
-      const image = frame();
-      if (!image) return;
-      proposal = { point, dart: scoreCameraPoint(calibration, point), image };
-      status("Vérifiez le score proposé. Touchez la pointe sur l’image pour corriger.");
+      calibration = calibrateBoard(points);
+      points = null;
+      tracker = calibration ? createImpactTracker(calibration, detectionArea(calibration, capture.width, capture.height)) : null;
+      status(tracker ? STATUSES.initializing
+        : "Calibration imprécise. Cadrez toute la cible, puis recommencez dans l’ordre 20, 6, 3, 11.");
     }
     render();
   }
@@ -226,54 +229,39 @@ export function createCameraInput(onScore) {
     }
     render();
   });
-  $("reference").addEventListener("click", () => {
+  async function scan() {
+    if (!tracker || !context || waiting || isPaused()) return;
     const image = frame();
-    if (!image) return;
-    reference = image;
-    proposal = null;
-    status("Référence prise. Lancez une fléchette, attendez que l’image se stabilise, puis lancez la détection.");
-    render();
-  });
-  $("detect").addEventListener("click", () => {
-    const image = frame();
-    if (!image || !reference || !region) return;
-    const result = detectDart(reference, image, calibration, region);
-    proposal = null;
-    if (result.status === "detected") {
-      proposal = { point: result.point, dart: result.dart, image };
-      status("Impact estimé. Vérifiez la pointe ou touchez le bon emplacement avant de valider.");
-    } else if (result.status === "scene-changed") {
-      status("L’image a beaucoup changé. Si la caméra a bougé, recalibrez. Vous pouvez aussi toucher l’impact.");
-    } else {
-      status("Impact incertain. Attendez que l’image soit stable ou touchez la pointe sur l’aperçu.");
+    if (!image || !tracker) return;
+    const result = tracker.sample(image, context.canScore);
+    if (result.status !== "detected") {
+      status(STATUSES[result.status]);
+      return;
     }
-    render();
-  });
-  $("discard").addEventListener("click", () => {
-    proposal = null;
-    status("Proposition ignorée. Relancez la détection ou touchez l’impact.");
-    render();
-  });
-  $("confirm").addEventListener("click", async () => {
-    if (!proposal || !context || waiting) return;
-    const { dart, image } = proposal;
     const before = context;
-    const request = generation;
-    const originalCalibration = calibration;
+    const originalTracker = tracker;
+    const stillCurrent = () => tracker === originalTracker && context === before && !isPaused() && !document.hidden;
     waiting = true;
     render();
-    const applied = await onScore(dart, before.actions);
-    if (request !== generation) return;
+    let applied;
+    try {
+      applied = await onScore(result.dart, before.actions, stillCurrent);
+    } catch {
+      applied = false;
+    }
+    if (tracker !== originalTracker) return;
     waiting = false;
-    proposal = null;
-    if (!applied) {
-      status("Score non enregistré. Vérifiez le tour en cours, puis recommencez.");
-    } else if (context?.id === before.id && context.turn === before.turn && calibration === originalCalibration) {
-      reference = image;
-      status("Score enregistré. Laissez les fléchettes en place avant le prochain lancer.");
+    if (applied && context?.id === before.id && context.actions.length === before.actions.length + 1) {
+      const turnEnded = context.turn !== before.turn;
+      tracker.commit(image, turnEnded);
+      lastImpact = result;
+      status(turnEnded ? STATUSES.clearing : STATUSES.ready);
+    } else {
+      tracker.waitForClear();
+      status(STATUSES["score-rejected"]);
     }
     render();
-  });
+  }
   overlay.addEventListener("click", choosePoint);
   video.addEventListener("loadeddata", render);
   video.addEventListener("resize", () => {
@@ -297,14 +285,14 @@ export function createCameraInput(onScore) {
       if (!next) {
         context = null;
         if (stream || pending) stop();
-      } else if (context?.actions !== next.actions || context?.id !== next.id) {
-        const changedTurn = context && context.turn !== next.turn;
+      } else if (context?.actions !== next.actions || context?.id !== next.id || context?.canScore !== next.canScore) {
+        const reset = context && (context.id !== next.id || context.turn !== next.turn
+          || next.actions.length < context.actions.length);
         context = next;
-        reference = null;
-        proposal = null;
-        if (calibration) {
-          status(changedTurn ? "Nouveau tour. Retirez les fléchettes, puis prenez une nouvelle référence."
-            : "Prenez une nouvelle référence ou touchez l’impact sur l’image.");
+        if (tracker && reset && !waiting) {
+          lastImpact = null;
+          tracker.waitForClear();
+          status(STATUSES.clearing);
         }
       }
       render();

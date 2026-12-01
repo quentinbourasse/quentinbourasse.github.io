@@ -117,7 +117,7 @@ function analyzeComponent(pixels, count, width, height, calibration, minLength) 
   }
   if (max - min < minLength) return null;
 
-  const ends = [{ length: 0, x: 0, y: 0 }, { length: 0, x: 0, y: 0 }];
+  const ends = Array.from({ length: 2 }, () => ({ width: 0, tipPixels: 0, x: 0, y: 0 }));
   const margin = Math.min(4, (max - min) * 0.16);
   for (let i = 0; i < count; i += 1) {
     const x = pixels[i] % width;
@@ -125,20 +125,31 @@ function analyzeComponent(pixels, count, width, height, calibration, minLength) 
     const projection = (x - meanX) * vx + (y - meanY) * vy;
     const end = projection <= min + margin ? ends[0] : projection >= max - margin ? ends[1] : null;
     if (!end) continue;
-    end.length += 1;
+    end.width += 1;
+    if (Math.min(projection - min, max - projection) > 1.5) continue;
+    end.tipPixels += 1;
     end.x += x + 0.5;
     end.y += y + 0.5;
   }
   const candidates = ends.map((end) => {
-    const point = [end.x / end.length / width, end.y / end.length / height];
-    return { point, width: end.length, radius: Math.hypot(...calibration.toBoard(point)) };
+    const point = [end.x / end.tipPixels / width, end.y / end.tipPixels / height];
+    return { point, width: end.width, radius: Math.hypot(...calibration.toBoard(point)) };
   }).filter((end) => end.radius <= 1.04);
   if (!candidates.length) return null;
-  // Prefer the thinner end. Where both are similar, use the end nearer the board's centre.
   const [first, second] = candidates;
   const tip = !second || first.width < second.width * 0.68 ? first
-    : second.width < first.width * 0.68 ? second : first.radius <= second.radius ? first : second;
-  return { point: tip.point, quality: count * Math.min(aspect, 8) };
+    : second.width < first.width * 0.68 ? second : null;
+  // Where both ends could be the tip, only accept a score they agree on.
+  const uncertain = !tip && String(scoreCameraPoint(calibration, first.point)) !== String(scoreCameraPoint(calibration, second.point));
+  return { point: (tip ?? first).point, uncertain, quality: count * Math.min(aspect, 8) };
+}
+
+function lightingShift(reference, current, { area, size }) {
+  let delta = 0;
+  for (let i = 0; i < area.length; i += 1) {
+    if (area[i]) delta += current[i] - reference[i];
+  }
+  return delta / size;
 }
 
 export function detectDart(reference, current, calibration, region) {
@@ -147,11 +158,7 @@ export function detectDart(reference, current, calibration, region) {
     return { status: "scene-changed" };
   }
 
-  let delta = 0;
-  for (let i = 0; i < area.length; i += 1) {
-    if (area[i]) delta += current[i] - reference[i];
-  }
-  const bias = delta / size;
+  const bias = lightingShift(reference, current, region);
   if (Math.abs(bias) > 22) return { status: "scene-changed" };
   const mask = new Uint8Array(area.length);
   let changed = 0;
@@ -190,7 +197,87 @@ export function detectDart(reference, current, calibration, region) {
   }
   candidates.sort((a, b) => b.quality - a.quality);
   const [best, alternative] = candidates;
-  if (alternative && alternative.quality >= best.quality * 0.68) return { status: "ambiguous" };
   if (!best) return { status: "no-dart" };
+  if (best.uncertain || (alternative && alternative.quality >= best.quality * 0.68)) return { status: "ambiguous" };
   return { status: "detected", point: best.point, dart: scoreCameraPoint(calibration, best.point) };
+}
+
+function sameScene(first, second, region) {
+  const bias = lightingShift(first, second, region);
+  if (!Number.isFinite(bias) || Math.abs(bias) > 16) return false;
+  const limit = Math.max(5, Math.floor(region.size * 0.00012));
+  let changed = 0;
+  for (let index = 0; index < region.area.length; index += 1) {
+    if (region.area[index] && Math.abs(second[index] - first[index] - bias) >= 24 && ++changed > limit) return false;
+  }
+  return true;
+}
+
+function dartsRemoved(empty, reference, image, region) {
+  if (reference === empty) return false;
+  const oldBias = lightingShift(empty, reference, region);
+  const newBias = lightingShift(empty, image, region);
+  let removed = 0;
+  let added = 0;
+  for (let index = 0; index < region.area.length; index += 1) {
+    if (!region.area[index]) continue;
+    const before = Math.abs(reference[index] - empty[index] - oldBias);
+    const after = Math.abs(image[index] - empty[index] - newBias);
+    if (before >= 28 && after < 16) removed += 1;
+    if (after >= 28 && before < 16) added += 1;
+  }
+  return removed >= Math.max(10, Math.round(region.size * 0.00017), added * 0.65);
+}
+
+const STABLE_FRAMES = 4;
+
+export function createImpactTracker(calibration, region) {
+  let empty = null;
+  let reference = null;
+  let previous = null;
+  let stable = 0;
+  let clearing = false;
+
+  function waitForClear() {
+    clearing = Boolean(empty);
+    previous = null;
+    stable = 0;
+  }
+
+  return {
+    sample(image, canScore) {
+      if (image.length !== region.area.length || !region.size) return { status: "scene-changed" };
+      stable = previous && sameScene(previous, image, region) ? stable + 1 : 1;
+      previous = image;
+      if (!empty) {
+        if (stable < STABLE_FRAMES) return { status: "initializing" };
+        empty = reference = image;
+        return { status: "ready" };
+      }
+      if (clearing) {
+        if (stable < STABLE_FRAMES) return { status: "clearing" };
+        if (!sameScene(empty, image, region)) {
+          return detectDart(empty, image, calibration, region).status === "scene-changed"
+            ? { status: "scene-changed" } : { status: "clearing" };
+        }
+        clearing = false;
+        empty = reference = image;
+        return { status: "ready" };
+      }
+      if (!canScore) return { status: "paused" };
+      if (stable < STABLE_FRAMES) return { status: "motion" };
+      if (sameScene(reference, image, region)) return { status: "ready" };
+      const result = detectDart(reference, image, calibration, region);
+      if (result.status !== "scene-changed" && dartsRemoved(empty, reference, image, region)) {
+        waitForClear();
+        return { status: "clearing" };
+      }
+      return result.status === "no-dart" ? { status: "ambiguous" } : result;
+    },
+    commit(image, turnEnded) {
+      reference = image;
+      if (turnEnded) waitForClear();
+    },
+    waitForClear,
+  };
 }

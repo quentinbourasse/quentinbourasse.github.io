@@ -35,7 +35,7 @@
         <div class="hero-content">
           <div class="hero-kicker"><span aria-hidden="true"></span> TABLEAU DE SCORE</div>
           <h1 id="hero-title" tabindex="-1">À vous de<br> <em>jouer.</em></h1>
-          <p>Jouez entre amis et saisissez vos lancers au clavier, sur la cible tactile ou avec la caméra.</p>
+          <p>Jouez entre amis, saisissez vos lancers au clavier ou sur la cible tactile, ou laissez la caméra compter les impacts.</p>
           <div class="hero-actions">
             <button class="button primary" type="button" data-setup="501" id="quick-start"><span aria-hidden="true">▶</span><span id="quick-start-label">Lancer un match</span></button>
             <button class="button secondary" id="bot-start" type="button">Adversaire virtuel</button>
@@ -149,16 +149,8 @@
               <p id="camera-status" class="camera-status" role="status">Activez la caméra pour cadrer la cible.</p>
               <div class="camera-toolbar" id="camera-actions" hidden>
                 <button id="camera-calibrate" type="button" class="button secondary">Calibrer la cible</button>
-                <button id="camera-reference" type="button" class="button secondary">Prendre une référence</button>
-                <button id="camera-detect" type="button" class="button secondary">Détecter un impact</button>
               </div>
-              <div class="camera-proposal" id="camera-proposal" hidden>
-                <strong id="camera-score" aria-live="polite"></strong>
-                <div class="camera-toolbar">
-                  <button id="camera-confirm" type="button" class="button primary">Valider le lancer</button>
-                  <button id="camera-discard" type="button" class="button secondary">Ignorer</button>
-                </div>
-              </div>
+              <strong class="camera-score" id="camera-score" role="status" hidden></strong>
               <div class="camera-stage" id="camera-stage" hidden>
                 <video id="camera-video" playsinline muted aria-label="Aperçu de la caméra"></video>
                 <canvas id="camera-overlay" aria-hidden="true"></canvas>
@@ -256,9 +248,10 @@
         <p>En 301, 501, 701 et Cricket, deux joueurs ou deux équipes peuvent jouer en sets. Gagnez le nombre de manches choisi pour prendre un set, puis le nombre de sets choisi pour remporter le match. Le premier joueur change à chaque manche.</p>
       </section>
       <section class="panel rules-guide">
-        <h2>Saisie avec la caméra</h2>
-        <p>Dans une partie, sélectionnez Caméra et autorisez l’accès sur cet appareil. Gardez la caméra fixe et cadrez la cible entière. Calibrez le bord extérieur des doubles 20, 6, 3 et 11 dans cet ordre.</p>
-        <p>Prenez une image de référence avant le lancer, puis demandez la détection quand l’image est stable. Touchez la pointe sur l’aperçu pour saisir ou corriger le score, puis validez. Gardez les fléchettes en place jusqu’à la fin du tour.</p>
+        <h2>Score automatique avec la caméra</h2>
+        <p>Dans une partie, sélectionnez Caméra et autorisez l’accès. Gardez la caméra fixe et cadrez la cible vide. Calibrez le bord extérieur des doubles 20, 6, 3 et 11 dans cet ordre.</p>
+        <p>Attendez que la caméra soit prête. Lancez une fléchette à la fois et attendez l’affichage du score. À la fin de la volée, retirez les fléchettes. La détection reprend automatiquement quand la cible est dégagée.</p>
+        <p>Pour un rebond ou un lancer hors champ, utilisez « Passer le tour » en fin de volée.</p>
       </section>
     </section>
     <p class="sr-only" id="announcement" role="status" aria-atomic="true"></p>

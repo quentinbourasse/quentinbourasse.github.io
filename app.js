@@ -17,7 +17,7 @@ import { BOT_LEVELS, BOT_NAME, MATCH_LIMIT, supportsBot, supportsSets, undoActio
 
 const $ = (id) => document.getElementById(id);
 const setup = $("setup");
-const camera = createCameraInput(record);
+const camera = createCameraInput(recordCameraDart, () => setup.open);
 const announcer = createAnnouncer((message) => {
   $("voice-status").textContent = message;
   $("voice-status").hidden = !message;
@@ -538,7 +538,7 @@ function renderEntry(target) {
   $("keypad").hidden = automatic || entry !== "keypad";
   $("board-entry").hidden = automatic || entry !== "board";
   $("camera-entry").hidden = automatic || entry !== "camera";
-  $("special-keys").hidden = automatic;
+  $("special-keys").hidden = automatic || entry === "camera";
   const aim = $("aim-choice");
   const turn = aimTurn();
   if (aim.dataset.turn !== turn) {
@@ -546,12 +546,12 @@ function renderEntry(target) {
     aim.value = "";
     renderAim();
   }
-  $("throw-aim").hidden = automatic;
+  $("throw-aim").hidden = automatic || entry === "camera";
+  const selectingCell = profile.game.config.mode === "morpion" && state.extra.cell === null;
   const useCamera = view === "game" && entry === "camera";
   camera.show(useCamera ? {
-    id: profile.game.id, turn: state.journal.length, actions: profile.game.actions,
+    id: profile.game.id, turn: state.journal.length, actions: profile.game.actions, canScore: !automatic && !selectingCell,
   } : null);
-  const selectingCell = profile.game.config.mode === "morpion" && state.extra.cell === null;
   for (const key of $("keypad").querySelectorAll("button")) key.disabled = selectingCell;
   for (const key of $("special-keys").querySelectorAll("button")) key.disabled = selectingCell;
   for (const key of $("entry-toggle").querySelectorAll("button")) {
@@ -756,7 +756,7 @@ function renderGame() {
 
   if (intermission) {
     camera.show(view === "game" && profile.entry === "camera" ? {
-      id: profile.game.id, turn: state.journal.length, actions,
+      id: profile.game.id, turn: state.journal.length, actions, canScore: false,
     } : null);
     const { winner, setWon, legs, nextStarter } = state.match;
     const name = (config.teamNames ?? config.names)[winner];
@@ -816,6 +816,13 @@ function record(dart, expectedActions, automated = false) {
   return editProfile(() => {
     if (expectedActions && profile.game?.actions !== expectedActions) return false;
     return recordDart(dart, automated, aimTurn() === turn ? aim : "");
+  });
+}
+
+function recordCameraDart(dart, actions, isCurrent) {
+  return editProfile(() => {
+    if (view !== "game" || profile.entry !== "camera" || profile.game?.actions !== actions || !isCurrent()) return false;
+    return recordDart(dart, false, "");
   });
 }
 
@@ -1331,6 +1338,7 @@ $("entry-toggle").addEventListener("click", (event) => {
 function applyExternalProfile(raw) {
   externalRevision += 1;
   multiplier = 1;
+  camera.show(null);
   loadProfile(raw);
   if (setup.open) setup.close();
   if ($("details").open) $("details").close();
