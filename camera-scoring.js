@@ -1,6 +1,10 @@
 import { dartAtBoardPoint } from "./board.js";
 
 const CARDINAL_POINTS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+const WIRE_POINTS = CARDINAL_POINTS.map((_, index) => {
+  const angle = index * Math.PI / 2 - Math.PI / 20;
+  return [Math.sin(angle), -Math.cos(angle)];
+});
 
 function fitProjection(from, to) {
   const rows = from.flatMap(([x, y], index) => {
@@ -29,7 +33,7 @@ function fitProjection(from, to) {
   };
 }
 
-export function calibrateBoard(points) {
+export function calibrateBoard(points, landmarks = CARDINAL_POINTS) {
   if (points.length !== 4 || !points.every((point) => point.length === 2
     && point.every((value) => Number.isFinite(value) && value >= 0 && value <= 1))) return null;
 
@@ -40,8 +44,8 @@ export function calibrateBoard(points) {
     return (nx - x) * (my - ny) - (ny - y) * (mx - nx) > 0.006;
   });
   if (!convex) return null;
-  const toBoard = fitProjection(points, CARDINAL_POINTS);
-  const toImage = fitProjection(CARDINAL_POINTS, points);
+  const toBoard = fitProjection(points, landmarks);
+  const toImage = fitProjection(landmarks, points);
   if (!toBoard || !toImage) return null;
 
   // Reject a perspective for which the projected ring would cross the horizon or leave the frame.
@@ -51,6 +55,10 @@ export function calibrateBoard(points) {
     if (framePoint.some((value) => !Number.isFinite(value) || value < -0.02 || value > 1.02)) return null;
   }
   return { toBoard, toImage };
+}
+
+export function calibrateWirePoints(points) {
+  return calibrateBoard([points[0], points[3], points[1], points[2]], WIRE_POINTS);
 }
 
 export function scoreCameraPoint(calibration, point) {
@@ -202,13 +210,13 @@ export function detectDart(reference, current, calibration, region) {
   return { status: "detected", point: best.point, dart: scoreCameraPoint(calibration, best.point) };
 }
 
-function sameScene(first, second, region) {
+function sameScene(first, second, region, threshold = 24) {
   const bias = lightingShift(first, second, region);
   if (!Number.isFinite(bias) || Math.abs(bias) > 16) return false;
   const limit = Math.max(5, Math.floor(region.size * 0.00012));
   let changed = 0;
   for (let index = 0; index < region.area.length; index += 1) {
-    if (region.area[index] && Math.abs(second[index] - first[index] - bias) >= 24 && ++changed > limit) return false;
+    if (region.area[index] && Math.abs(second[index] - first[index] - bias) >= threshold && ++changed > limit) return false;
   }
   return true;
 }
@@ -245,7 +253,7 @@ export function createImpactTracker(calibration, region) {
   }
 
   return {
-    sample(image, canScore) {
+    sample(image, canScore, useModel = false) {
       if (image.length !== region.area.length || !region.size) return { status: "scene-changed" };
       stable = previous && sameScene(previous, image, region) ? stable + 1 : 1;
       previous = image;
@@ -266,12 +274,13 @@ export function createImpactTracker(calibration, region) {
       }
       if (!canScore) return { status: "paused" };
       if (stable < STABLE_FRAMES) return { status: "motion" };
-      if (sameScene(reference, image, region)) return { status: "ready" };
-      const result = detectDart(reference, image, calibration, region);
-      if (result.status !== "scene-changed" && dartsRemoved(empty, reference, image, region)) {
+      if (sameScene(reference, image, region, useModel ? 16 : 24)) return { status: "ready" };
+      if (dartsRemoved(empty, reference, image, region)) {
         waitForClear();
         return { status: "clearing" };
       }
+      if (useModel) return { status: "changed" };
+      const result = detectDart(reference, image, calibration, region);
       return result.status === "no-dart" ? { status: "ambiguous" } : result;
     },
     commit(image, turnEnded) {

@@ -147,6 +147,7 @@
               </div>
               <p class="field-help camera-privacy">Les images restent sur cet appareil.</p>
               <p id="camera-status" class="camera-status" role="status">Activez la caméra pour cadrer la cible.</p>
+              <p id="camera-engine" class="field-help" hidden>DeepDarts est indisponible. Détection classique active.</p>
               <div class="camera-toolbar" id="camera-actions" hidden>
                 <button id="camera-calibrate" type="button" class="button secondary">Calibrer la cible</button>
               </div>
@@ -249,8 +250,8 @@
       </section>
       <section class="panel rules-guide">
         <h2>Score automatique avec la caméra</h2>
-        <p>Dans une partie, sélectionnez Caméra et autorisez l’accès. Gardez la caméra fixe et cadrez la cible vide. Calibrez le bord extérieur des doubles 20, 6, 3 et 11 dans cet ordre.</p>
-        <p>Attendez que la caméra soit prête. Lancez une fléchette à la fois et attendez l’affichage du score. À la fin de la volée, retirez les fléchettes. La détection reprend automatiquement quand la cible est dégagée.</p>
+        <p>Dans une partie, sélectionnez Caméra et autorisez l’accès. Fixez la caméra et cadrez la cible vide. DeepDarts recherche automatiquement les repères. Si nécessaire, utilisez « Calibrer la cible » pour indiquer le bord extérieur des doubles 20, 6, 3 et 11.</p>
+        <p>Attendez l’état « Prêt », puis lancez une fléchette à la fois. Le score s’inscrit dès que la pointe est confirmée sur deux images. Retirez les fléchettes en fin de volée pour que la détection reprenne.</p>
         <p>Pour un rebond ou un lancer hors champ, utilisez « Passer le tour » en fin de volée.</p>
       </section>
     </section>

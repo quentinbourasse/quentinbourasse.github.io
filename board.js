@@ -2,6 +2,7 @@ import { impactKey } from "./impacts.js";
 
 const SEGMENTS = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
 const RINGS = [6.35, 15.9, 99, 107, 162, 170];
+export const BOARD_RING_RADII = RINGS.map((radius) => radius / RINGS.at(-1));
 const SIZE = 520;
 const CENTER = SIZE / 2;
 const SCALE = 1.25;

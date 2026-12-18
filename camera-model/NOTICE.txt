@@ -1,0 +1,20 @@
+DeepDarts D1 and D2
+
+William J. McNally, Pascale Walters, Kanav Vats, Alexander Wong and John McPhee.
+DeepDarts: Modeling Keypoints as Objects for Automatic Scorekeeping in Darts using a Single Camera (CVPR Workshops 2021).
+Paper: https://arxiv.org/abs/2105.09880
+Dataset and trained models: https://doi.org/10.21227/05E7-XS69
+License for that release: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+
+TFLite conversions published by iambhabha/Dart-Vision.
+https://github.com/iambhabha/Dart-Vision/blob/master/deepdarts_d1/model.tflite
+deepdarts-d1.tflite SHA-256 8bcaa21b54b053649a4b93929a5e97426e8d4f2eeeee3d749ef77a856df91a3b
+https://github.com/iambhabha/Dart-Vision/blob/master/deepdarts_d2/model.tflite
+deepdarts-d2.tflite SHA-256 395cde242447371b5fa8fb37af1117de8425513461db6c3f119bcb5efb279975
+
+LiteRT.js and wasm-utils 2.6.0
+
+Copyright Google LLC. Apache License 2.0, see LiteRT-LICENSE.txt.
+Source: https://github.com/google-ai-edge/LiteRT/tree/main/litert/js
+Packages: https://www.npmjs.com/package/@litertjs/core/v/2.6.0 and https://www.npmjs.com/package/@litertjs/wasm-utils/v/2.6.0
+The browser entry point imports the adjacent wasm-utils bundle. The loader uses a dynamic import in the module worker. The two generated loader scripts expose their factory to that worker.

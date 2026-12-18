@@ -1,4 +1,6 @@
-import { calibrateBoard, createImpactTracker, detectionArea, grayscale } from "./camera-scoring.js";
+import { calibrateBoard, calibrateWirePoints, createImpactTracker, detectionArea, grayscale } from "./camera-scoring.js";
+import { cameraBoardMoved, cameraCrop, cameraViewModel, openCameraModel, refineCameraCalibration, trackNewTip } from "./camera-model.js";
+import { BOARD_RING_RADII } from "./board.js";
 import { dartLabel } from "./game.js";
 
 const STEPS = [20, 6, 3, 11];
@@ -9,6 +11,7 @@ const STATUSES = {
   clearing: "Retirez toutes les fléchettes. La détection reprend dès que la cible est dégagée.",
   paused: "Détection en pause.",
   motion: "Analyse de l’image…",
+  confirming: "Vérification de la pointe détectée…",
   ambiguous: "Impact incertain. Laissez la cible et la caméra immobiles.",
   "scene-changed": "L’image a changé. Stabilisez l’éclairage et recalibrez si la caméra a bougé.",
   "score-rejected": "Score non enregistré. Retirez les fléchettes pour reprendre la détection.",
@@ -41,6 +44,19 @@ export function createCameraInput(onScore, isPaused) {
   let lastFrameTime = -1;
   let waiting = false;
   let context = null;
+  let model = null;
+  let modelVariant;
+  const attemptedModels = new Set();
+  let modelReady = false;
+  let modelUnavailable = false;
+  let analysing = null;
+  let calibrationEstimate = null;
+  let alternateCalibration = null;
+  let calibrationAttempt = 0;
+  let calibrationRevision = 0;
+  let seenTips = [];
+  let candidateTip = null;
+  let nextAnalysis = 0;
 
   function status(message) {
     const node = $("status");
@@ -52,15 +68,17 @@ export function createCameraInput(onScore, isPaused) {
     const { width, height } = overlay;
     preview.clearRect(0, 0, width, height);
     if (calibration) {
-      preview.lineWidth = 2;
-      preview.strokeStyle = "#bef55b";
       preview.beginPath();
-      for (let i = 0; i <= 72; i += 1) {
-        const angle = i * Math.PI / 36;
-        const [x, y] = calibration.toImage([Math.cos(angle), Math.sin(angle)]);
-        if (i === 0) preview.moveTo(x * width, y * height);
-        else preview.lineTo(x * width, y * height);
+      for (const radius of BOARD_RING_RADII) {
+        for (let i = 0; i <= 72; i += 1) {
+          const angle = i * Math.PI / 36;
+          const [x, y] = calibration.toImage([radius * Math.cos(angle), radius * Math.sin(angle)]);
+          if (i === 0) preview.moveTo(x * width, y * height);
+          else preview.lineTo(x * width, y * height);
+        }
       }
+      preview.lineWidth = 1.5;
+      preview.strokeStyle = "#bef55b9c";
       preview.stroke();
     }
     const markers = lastImpact ? [lastImpact.point] : points ?? [];
@@ -86,6 +104,7 @@ export function createCameraInput(onScore, isPaused) {
     $("calibrate").disabled = !ready || waiting;
     $("calibrate").textContent = points ? "Annuler la calibration" : "Calibrer la cible";
     $("score").hidden = !lastImpact;
+    $("engine").hidden = !stream || !modelUnavailable;
     const score = lastImpact ? dartLabel(lastImpact.dart) + " · " + lastImpact.dart[0] * lastImpact.dart[1] + " pts" : "";
     if ($("score").textContent !== score) $("score").textContent = score;
     overlay.classList.toggle("camera-aim", Boolean(points));
@@ -93,11 +112,18 @@ export function createCameraInput(onScore, isPaused) {
   }
 
   function resetCalibration() {
+    calibrationRevision += 1;
     calibration = null;
     points = null;
     tracker = null;
+    waiting = false;
     lastImpact = null;
     lastFrameTime = -1;
+    calibrationEstimate = null;
+    alternateCalibration = null;
+    calibrationAttempt = 0;
+    seenTips = [];
+    candidateTip = null;
   }
 
   function stop(message = "Activez la caméra pour cadrer la cible.") {
@@ -105,6 +131,12 @@ export function createCameraInput(onScore, isPaused) {
     clearInterval(timer);
     pending = false;
     waiting = false;
+    model?.close();
+    model = analysing = null;
+    modelVariant = undefined;
+    attemptedModels.clear();
+    modelReady = modelUnavailable = false;
+    nextAnalysis = 0;
     for (const track of stream?.getTracks() ?? []) track.stop();
     stream = null;
     video.srcObject = null;
@@ -156,7 +188,7 @@ export function createCameraInput(onScore, isPaused) {
       if (request !== generation) return;
       pending = false;
       checkDimensions();
-      status("Cadrez la cible vide, puis calibrez-la.");
+      startModel("d2");
       render();
       timer = setInterval(scan, SAMPLE_INTERVAL);
 
@@ -172,6 +204,110 @@ export function createCameraInput(onScore, isPaused) {
       if (request !== generation) return;
       cameraId = undefined;
       stop(ERRORS[error.name] || "La caméra n’a pas pu démarrer. Vous pouvez réessayer.");
+    }
+  }
+
+  function modelFailed() {
+    model?.close();
+    model = null;
+    modelReady = false;
+    modelUnavailable = true;
+    candidateTip = null;
+    if (!tracker && !points) status("Cadrez la cible vide, puis calibrez-la.");
+    render();
+  }
+
+  function startModel(variant) {
+    model?.close();
+    model = null;
+    modelReady = false;
+    modelVariant = variant;
+    attemptedModels.add(variant);
+    status("Chargement de DeepDarts. Cadrez la cible vide.");
+    let activeModel;
+    try {
+      activeModel = openCameraModel(variant);
+    } catch {
+      modelFailed();
+      return;
+    }
+    model = activeModel;
+    activeModel.ready.then(() => {
+      if (model === activeModel) modelReady = true;
+    }, () => {
+      if (model === activeModel) modelFailed();
+    });
+  }
+
+  async function analyse(crop) {
+    const activeModel = model;
+    analysing = activeModel;
+    try {
+      const result = await activeModel.infer(video, crop);
+      return activeModel === model ? result : null;
+    } catch {
+      if (activeModel === model) modelFailed();
+      return null;
+    } finally {
+      if (activeModel === analysing) analysing = null;
+    }
+  }
+
+  function installCalibration(next) {
+    calibration = next;
+    points = null;
+    tracker = next ? createImpactTracker(next, detectionArea(next, capture.width, capture.height)) : null;
+    seenTips = [];
+    candidateTip = null;
+    status(tracker ? STATUSES.initializing
+      : "Calibration imprécise. Cadrez toute la cible, puis recommencez dans l’ordre 20, 6, 3, 11.");
+    render();
+  }
+
+  async function autoCalibrate() {
+    if (!modelReady || video.readyState < 2) return;
+    const otherVariant = modelVariant === "d2" ? "d1" : "d2";
+    if (calibrationAttempt >= 3 && !attemptedModels.has(otherVariant)) {
+      calibrationAttempt = 0;
+      startModel(otherVariant);
+      return;
+    }
+    if (calibrationAttempt >= 3 && alternateCalibration) {
+      startModel(alternateCalibration.variant);
+      installCalibration(alternateCalibration.calibration);
+      alternateCalibration = null;
+      return;
+    }
+    const revision = calibrationRevision;
+    status(calibrationAttempt < 3 ? "Recherche des repères de la cible…"
+      : "Centrez la cible entière ou utilisez « Calibrer la cible ».");
+    const crop = cameraCrop(video.videoWidth, video.videoHeight, null, calibrationAttempt);
+    const prediction = await analyse(crop);
+    if (!prediction || calibrationRevision !== revision || points || tracker || isPaused()) return;
+    const observedBoard = prediction.anchors.every(Boolean) && calibrateWirePoints(prediction.anchors);
+    if (observedBoard && prediction.tips.some(({ confidence, point }) =>
+      confidence >= 0.6 && Math.hypot(...observedBoard.toBoard(point)) <= 1.2)) {
+      calibrationEstimate = null;
+      calibrationAttempt += 1;
+      status("Dégagez la cible pour démarrer la calibration automatique.");
+      nextAnalysis = performance.now() + 1500;
+      return;
+    }
+    calibrationEstimate = refineCameraCalibration(calibrationEstimate, prediction.anchors);
+    if (calibrationEstimate?.calibration) {
+      const fitted = calibrationEstimate.calibration;
+      if (modelVariant === "d2" && !attemptedModels.has("d1") && cameraViewModel(fitted, video.videoWidth, video.videoHeight) === "d1") {
+        alternateCalibration = { variant: modelVariant, calibration: fitted };
+        calibrationEstimate = null;
+        calibrationAttempt = 0;
+        startModel("d1");
+      } else {
+        installCalibration(fitted);
+        alternateCalibration = null;
+      }
+    } else {
+      if (!calibrationEstimate) calibrationAttempt += 1;
+      nextAnalysis = performance.now() + (calibrationAttempt >= 3 ? 1500 : 350);
     }
   }
 
@@ -204,11 +340,13 @@ export function createCameraInput(onScore, isPaused) {
     if (points.length < STEPS.length) {
       nextStep();
     } else {
-      calibration = calibrateBoard(points);
-      points = null;
-      tracker = calibration ? createImpactTracker(calibration, detectionArea(calibration, capture.width, capture.height)) : null;
-      status(tracker ? STATUSES.initializing
-        : "Calibration imprécise. Cadrez toute la cible, puis recommencez dans l’ordre 20, 6, 3, 11.");
+      const manual = calibrateBoard(points);
+      if (manual && model) {
+        const variant = cameraViewModel(manual, video.videoWidth, video.videoHeight);
+        if (variant !== modelVariant) startModel(variant);
+      }
+      installCalibration(manual);
+      return;
     }
     render();
   }
@@ -230,16 +368,37 @@ export function createCameraInput(onScore, isPaused) {
     render();
   });
   async function scan() {
-    if (!tracker || !context || waiting || isPaused()) return;
+    if (!stream || !context || waiting || analysing || isPaused()) return;
+    if (!tracker) {
+      if (!points && performance.now() >= nextAnalysis) await autoCalibrate();
+      return;
+    }
     const image = frame();
     if (!image || !tracker) return;
-    const result = tracker.sample(image, context.canScore);
+    const before = context;
+    const originalTracker = tracker;
+    let result = tracker.sample(image, context.canScore, Boolean(model));
+    if (result.status === "changed") {
+      if (!modelReady) {
+        status("Chargement de DeepDarts…");
+        return;
+      }
+      if (performance.now() < nextAnalysis) return;
+      status(candidateTip ? STATUSES.confirming : "Recherche de la pointe…");
+      const prediction = await analyse(cameraCrop(video.videoWidth, video.videoHeight, calibration));
+      if (!prediction || tracker !== originalTracker || context !== before || isPaused()) return;
+      result = cameraBoardMoved(calibration, prediction.anchors) ? { status: "scene-changed" }
+        : trackNewTip(prediction.tips, seenTips, calibration, candidateTip);
+      candidateTip = result.candidate ?? null;
+      if (result.status === "ambiguous" || result.status === "scene-changed") nextAnalysis = performance.now() + 450;
+    } else {
+      candidateTip = null;
+      if (result.status === "clearing") seenTips = [];
+    }
     if (result.status !== "detected") {
       status(STATUSES[result.status]);
       return;
     }
-    const before = context;
-    const originalTracker = tracker;
     const stillCurrent = () => tracker === originalTracker && context === before && !isPaused() && !document.hidden;
     waiting = true;
     render();
@@ -254,10 +413,13 @@ export function createCameraInput(onScore, isPaused) {
     if (applied && context?.id === before.id && context.actions.length === before.actions.length + 1) {
       const turnEnded = context.turn !== before.turn;
       tracker.commit(image, turnEnded);
+      if (turnEnded) seenTips = [];
+      else if (result.board) seenTips.push(result);
       lastImpact = result;
       status(turnEnded ? STATUSES.clearing : STATUSES.ready);
     } else {
       tracker.waitForClear();
+      seenTips = [];
       status(STATUSES["score-rejected"]);
     }
     render();
@@ -291,6 +453,8 @@ export function createCameraInput(onScore, isPaused) {
         context = next;
         if (tracker && reset && !waiting) {
           lastImpact = null;
+          seenTips = [];
+          candidateTip = null;
           tracker.waitForClear();
           status(STATUSES.clearing);
         }
